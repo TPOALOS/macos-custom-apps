@@ -25,3 +25,9 @@ private func p(_ t: String, _ x: CGFloat, _ y: CGFloat, _ h: CGFloat = 0.05) -> 
 @Test func nothing() {
     #expect(Lines.text([], keepBreaks: true) == "" && Lines.text([], keepBreaks: false) == "")
 }
+
+@Test func preview() {
+    #expect(Lines.preview(" a\n b ") == "a b")
+    let long = Lines.preview(String(repeating: "ğ", count: 900))
+    #expect(long.count == 90 && long.hasSuffix("\u{2026}"))
+}

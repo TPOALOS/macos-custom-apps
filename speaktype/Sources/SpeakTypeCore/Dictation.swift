@@ -15,6 +15,15 @@ public enum Press: Equatable, Sendable {
         case .finishing: return .ignore
         }
     }
+
+    /// When the shortcut is held down while speaking, letting go ends it.
+    public static func released(_ p: Phase) -> Press {
+        switch p {
+        case .preparing: return .cancel
+        case .listening: return .stop
+        case .idle, .finishing: return .ignore
+        }
+    }
 }
 
 public enum Language {
@@ -38,6 +47,14 @@ public enum Text {
     public static func join(_ done: String, _ running: String) -> String {
         let a = done.trimmingCharacters(in: .whitespacesAndNewlines), b = running.trimmingCharacters(in: .whitespacesAndNewlines)
         return a.isEmpty ? b : b.isEmpty ? a : a + " " + b
+    }
+
+    /// What goes into the other app.
+    public static func output(_ s: String, space: Bool, lowercase: Bool) -> String {
+        guard !s.isEmpty else { return s }
+        var t = s
+        if lowercase, let first = t.first, first.isUppercase, !t.dropFirst().prefix(1).contains(where: \.isUppercase) { t = first.lowercased() + t.dropFirst() }
+        return space ? t + " " : t
     }
 
     /// The end of a long text, for the small panel.
@@ -66,5 +83,15 @@ public struct Transcript: Equatable, Sendable {
 }
 
 public enum Limits {
-    public static let maxSeconds: TimeInterval = 300
+    public static let minutes = [1, 2, 5, 10]
+    public static func seconds(_ minutes: Int) -> TimeInterval { TimeInterval(min(10, max(1, minutes)) * 60) }
+}
+
+public enum Loudness {
+    /// 0 to 1 for the bars, from the mean square of the samples. Quiet speech is about -50 dB.
+    public static func level(meanSquare m: Float) -> Double {
+        guard m.isFinite, m > 0 else { return 0 }
+        let db = 10 * log10(Double(m))
+        return min(1, max(0, (db + 55) / 40))
+    }
 }

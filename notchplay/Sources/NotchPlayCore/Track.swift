@@ -43,6 +43,15 @@ public struct Track: Equatable, Sendable {
         return duration > 0 ? min(max(0, p), duration) : max(0, p)
     }
 
+    /// Shown at once when the button is pressed; the player confirms a moment later.
+    public func toggled(at now: Date) -> Track {
+        var t = self
+        t.position = position(at: now)
+        t.stamp = now
+        t.playing.toggle()
+        return t
+    }
+
     public func progress(at now: Date) -> Double? {
         guard duration > 0, let p = position(at: now) else { return nil }
         return p / duration
@@ -120,6 +129,7 @@ public enum Scripts {
         // Milliseconds as whole numbers, because AppleScript writes decimals in the user's language (12,5).
         let duration = p == .spotify ? "(duration of t) as integer" : "((duration of t) * 1000) as integer"
         return """
+        if application "\(p.name)" is not running then return "stopped"
         tell application "\(p.name)"
             set s to (player state as text)
             if s is not "playing" and s is not "paused" then return "stopped"
@@ -131,11 +141,15 @@ public enum Scripts {
     }
 
     public static func artwork(_ p: Player) -> String {
-        p == .spotify ? "tell application \"Spotify\" to return artwork url of current track"
-                      : "tell application \"Music\" to return raw data of artwork 1 of current track"
+        guarded(p, p == .spotify ? "return artwork url of current track" : "return raw data of artwork 1 of current track")
     }
 
     public enum Command: String, CaseIterable, Sendable { case playPause = "playpause", next = "next track", previous = "previous track" }
 
-    public static func command(_ c: Command, _ p: Player) -> String { "tell application \"\(p.name)\" to \(c.rawValue)" }
+    public static func command(_ c: Command, _ p: Player) -> String { guarded(p, c.rawValue) }
+
+    /// A player that has quit meanwhile must not be started again by the question.
+    static func guarded(_ p: Player, _ what: String) -> String {
+        "if application \"\(p.name)\" is running then tell application \"\(p.name)\" to \(what)"
+    }
 }

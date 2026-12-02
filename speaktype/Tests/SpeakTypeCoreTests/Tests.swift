@@ -33,3 +33,19 @@ import Testing
     for s in ["bir iki üç dört beş", "sonra", "sonra altı", "sonra altı yedi"] { t.hear(s) }
     #expect(t.text == "bir iki üç dört beş sonra altı yedi")
 }
+
+@Test func lettingGo() {
+    #expect([Phase.idle, .preparing, .listening, .finishing].map(Press.released) == [.ignore, .cancel, .stop, .ignore])
+}
+
+@Test func output() {
+    #expect(Text.output("Merhaba dünya", space: true, lowercase: true) == "merhaba dünya ")
+    #expect(Text.output("NASA haber", space: false, lowercase: true) == "NASA haber")
+    #expect(Text.output("", space: true, lowercase: true) == "" && Text.output("A", space: false, lowercase: false) == "A")
+}
+
+@Test func loudness() {
+    #expect(Loudness.level(meanSquare: 0) == 0 && Loudness.level(meanSquare: .nan) == 0 && Loudness.level(meanSquare: 1) == 1)
+    #expect(Loudness.level(meanSquare: 0.0001) < Loudness.level(meanSquare: 0.001))
+    #expect(Limits.seconds(0) == 60 && Limits.seconds(5) == 300 && Limits.seconds(99) == 600)
+}

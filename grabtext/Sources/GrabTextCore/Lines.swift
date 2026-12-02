@@ -25,6 +25,12 @@ public enum Lines {
         return keepBreaks ? lines.joined(separator: "\n") : unwrap(lines)
     }
 
+    /// The beginning, in one line, to show what was copied.
+    public static func preview(_ text: String, limit: Int = 90) -> String {
+        let one = text.prefix(limit * 4).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return one.count > limit ? one.prefix(limit - 1) + "\u{2026}" : one
+    }
+
     /// One paragraph. A word that was split with a hyphen at the end of a line is put together again.
     static func unwrap(_ lines: [String]) -> String {
         var out = ""

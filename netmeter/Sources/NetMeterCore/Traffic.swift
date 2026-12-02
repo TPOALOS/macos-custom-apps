@@ -36,16 +36,19 @@ public enum Traffic {
 
     public static func rate(_ bytes: UInt64, over seconds: Double) -> Double { seconds > 0 ? Double(bytes) / seconds : 0 }
 
-    /// 1000 bytes are a KB, as in Finder and Activity Monitor.
-    public static func text(_ bytes: Double) -> String {
-        var v = max(0, bytes) / 1000
-        for unit in ["KB", "MB", "GB"] {
-            if v < 999.5 || unit == "GB" {
-                let digits = unit == "KB" || v >= 99.95 ? 0 : 1
+    /// 1000 bytes are a KB, as in Finder and Activity Monitor. As bits: Kb, Mb and Gb, as internet providers count.
+    public static func text(_ bytes: Double, bits: Bool = false) -> String {
+        var v = max(0, bytes) * (bits ? 8 : 1) / 1000
+        for unit in bits ? ["Kb", "Mb", "Gb"] : ["KB", "MB", "GB"] {
+            if v < 999.5 || unit.hasPrefix("G") {
+                let digits = unit.hasPrefix("K") || v >= 99.95 ? 0 : 1
                 return String(format: "%.\(digits)f %@", locale: Locale(identifier: "en_US_POSIX"), v, unit)
             }
             v /= 1000
         }
         return ""
     }
+
+    /// The longest text there can be: the place in the menu bar is made for it, so that nothing moves.
+    public static func widest(bits: Bool) -> [String] { (bits ? ["Kb", "Mb", "Gb"] : ["KB", "MB", "GB"]).flatMap { ["888 \($0)", "88.8 \($0)"] } }
 }

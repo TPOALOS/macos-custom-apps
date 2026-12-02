@@ -2,13 +2,14 @@
 
 # SpeakType
 
-Press ⌃⌥D, speak, press it again: the text appears where the cursor is.
+Press ⌃⌥D, speak, press it again: the text appears where the cursor is. Or hold it down while you speak.
 
 ```bash
 scripts/build.sh speaktype && open speaktype/SpeakType.app        # from the top folder
 ```
 
-The menu lists the languages this Mac can recognise by itself. More can be added in System Settings, Keyboard, Dictation.
+The menu lists the languages this Mac can recognise by itself. More can be added in System Settings, Keyboard, Dictation. In the settings: the
+shortcut, typing or only copying, punctuation, the first letter, a space at the end, and where the words are shown.
 
 ## Permissions
 
@@ -21,8 +22,8 @@ texts are not kept. The text goes through the clipboard, which gets its old cont
 
 ## Limits
 
-- A dictation ends after five minutes.
+- A dictation ends by itself, after five minutes unless you choose another time, and when the microphone changes.
 - The recogniser is the one built into macOS, so punctuation and names are as good as it is.
-- First version: not yet tried with many microphones, languages and apps.
+- Not yet tried with many microphones, languages and apps.
 
 MIT licensed.

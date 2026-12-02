@@ -29,5 +29,13 @@ import Testing
     var p = Palette()
     for n in 0..<20 { p.add(Hue(r: n, g: 0, b: 0)) }
     p.add(Hue(r: 15, g: 0, b: 0))
-    #expect(p.colours.count == Palette.capacity && p.colours.first?.r == 15 && Set(p.colours).count == Palette.capacity)
+    #expect(p.colours.count == 12 && p.colours.first?.r == 15 && Set(p.colours).count == 12)
+    p.capacity = 6
+    #expect(p.colours.count == 6 && p.colours.first?.r == 15)
+}
+
+@Test func hexStyles() {
+    let h = Hue(r: 255, g: 122, b: 89)
+    #expect(Format.hex.text(h, lowercase: true) == "#ff7a59" && Format.hex.text(h, bare: true) == "FF7A59" && Format.hex.text(h, lowercase: true, bare: true) == "ff7a59")
+    #expect(Format.rgb.text(h, lowercase: true, bare: true) == h.rgb)
 }

@@ -58,9 +58,10 @@ public struct Hue: Equatable, Hashable, Codable, Sendable {
 public enum Format: String, CaseIterable, Sendable {
     case hex, rgb, hsl, swiftUI
     public var title: String { ["hex": "Hex", "rgb": "RGB", "hsl": "HSL", "swiftUI": "SwiftUI"][rawValue]! }
-    public func text(_ h: Hue) -> String {
+    /// A hex colour can be written in small letters, or bare, without the #.
+    public func text(_ h: Hue, lowercase: Bool = false, bare: Bool = false) -> String {
         switch self {
-        case .hex: h.hex
+        case .hex: String((lowercase ? h.hex.lowercased() : h.hex).dropFirst(bare ? 1 : 0))
         case .rgb: h.rgb
         case .hsl: h.hsl
         case .swiftUI: h.swiftUI
@@ -70,11 +71,15 @@ public enum Format: String, CaseIterable, Sendable {
 
 /// The last colours that were picked, the newest first.
 public struct Palette: Equatable, Sendable {
-    public static let capacity = 12
+    public static let capacities = [6, 12, 24]
     public private(set) var colours: [Hue]
-    public init(_ colours: [Hue] = []) { self.colours = Array(colours.prefix(Self.capacity)) }
+    public var capacity: Int { didSet { colours = Array(colours.prefix(capacity)) } }
+    public init(_ colours: [Hue] = [], capacity: Int = 12) {
+        self.capacity = max(1, capacity)
+        self.colours = Array(colours.prefix(self.capacity))
+    }
     public mutating func add(_ h: Hue) {
         colours.removeAll { $0 == h }
-        colours = Array(([h] + colours).prefix(Self.capacity))
+        colours = Array(([h] + colours).prefix(capacity))
     }
 }

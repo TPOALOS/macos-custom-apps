@@ -22,7 +22,8 @@ Privacy & Security. Or build it yourself with the Xcode command line tools:
 ./build.sh && open NotchPlay.app
 ```
 
-Quit it, or have it open at login, from the note in the menu bar.
+The settings are in the note in the menu bar: size, colour, opening by pointer or click, what happens while paused, which screen and which players.
+If the note is hidden, open NotchPlay again.
 
 ## Permission
 

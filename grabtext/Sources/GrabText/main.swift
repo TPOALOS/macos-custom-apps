@@ -1,105 +1,67 @@
 import AppKit
 import Carbon.HIToolbox
+import Common
 import GrabTextCore
-import ServiceManagement
 
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let hud = HUD()
     private var item: NSStatusItem!
-    private var hotKey: HotKey?
+    private var hotKey: HotKey!
     private var busy = false
-    private var note: String?
-    private var keepBreaks: Bool {
-        get { UserDefaults.standard.object(forKey: "keepBreaks") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "keepBreaks") }
-    }
+    private lazy var settings = SettingsWindow("GrabText Settings") { [unowned self] in SettingsView(hotKey: hotKey, languages: Reader.languages()) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: Prefs.standard)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        show("text.viewfinder")
+        item.button?.image = NSImage(systemSymbolName: "text.viewfinder", accessibilityDescription: "GrabText")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
-        hotKey = HotKey(id: 1, key: kVK_ANSI_G, modifiers: controlKey | optionKey) { [weak self] in self?.grab() }
-    }
-
-    private func show(_ symbol: String) {
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "GrabText")
+        hotKey = HotKey(standard: Shortcut(key: kVK_ANSI_G, modifiers: controlKey | optionKey), press: { [weak self] in self?.grab() })
     }
 
     @objc private func grab() {
         guard !busy else { return }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            note = "Allow GrabText in System Settings, Privacy, Screen Recording"
+            say("Allow GrabText in System Settings, Privacy, Screen Recording, then open it again", symbol: "lock.rectangle", for: 5)
             return
         }
         busy = true
-        note = nil
         Task {
-            let keep = keepBreaks
-            if let image = await Reader.capture() {
-                let result = await Task.detached { Result { Lines.text(try Reader.read(image), keepBreaks: keep) } }.value
-                await finish(result)
-            }
-            busy = false
+            defer { busy = false }
+            guard let image = await Reader.capture() else { return }
+            let keep = Prefs.keepBreaks, language = Prefs.language, fast = Prefs.fast
+            finish(await Task.detached { Result { Lines.text(try Reader.read(image, language: language, fast: fast), keepBreaks: keep) } }.value)
         }
     }
 
-    private func finish(_ result: Result<String, Error>) async {
+    private func finish(_ result: Result<String, Error>) {
         switch result {
         case .success(let text) where !text.isEmpty:
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
-            show("checkmark")
-        case .success:
-            note = "No text found"
-            show("xmark")
-        case .failure(let error):
-            note = error.localizedDescription
-            show("xmark")
+            if Prefs.message { say(Lines.preview(text), symbol: "checkmark.circle.fill", for: 1.8) }
+        case .success: say("No text found", symbol: "text.magnifyingglass", for: 1.8)
+        case .failure(let error): say(error.localizedDescription, symbol: "exclamationmark.triangle", for: 3)
         }
-        try? await Task.sleep(for: .seconds(1.2))
-        show("text.viewfinder")
     }
+
+    private func say(_ text: String, symbol: String, for seconds: TimeInterval) { hud.show(text, icon: .symbol(symbol), place: Prefs.place, for: seconds) }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        if let note { menu.addItem(NSMenuItem(title: note, action: nil, keyEquivalent: "")) }
-        let g = NSMenuItem(title: "Grab Text", action: #selector(grab), keyEquivalent: "g")
-        g.keyEquivalentModifierMask = [.control, .option]
-        g.target = self
+        let g = Agent.item("Grab Text", self, #selector(grab))
+        hotKey.shortcut?.show(in: g)
         menu.addItem(g)
-        if hotKey == nil { menu.addItem(NSMenuItem(title: "The shortcut \u{2303}\u{2325}G is used by another app", action: nil, keyEquivalent: "")) }
-        menu.addItem(.separator())
-        let k = NSMenuItem(title: "Keep Line Breaks", action: #selector(toggleBreaks), keyEquivalent: "")
-        k.target = self
-        k.state = keepBreaks ? .on : .off
+        let k = Agent.item("Keep Line Breaks", self, #selector(toggleBreaks))
+        k.state = Prefs.keepBreaks ? .on : .off
         menu.addItem(k)
-        menu.addItem(loginItem())
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit GrabText", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        Agent.addFooter(to: menu, name: "GrabText", target: self, settings: #selector(openSettings))
     }
 
-    @objc private func toggleBreaks() { keepBreaks.toggle() }
-
-    private func loginItem() -> NSMenuItem {
-        let i = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
-        i.target = self
-        i.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        return i
-    }
-
-    @objc private func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-        } catch { NSAlert(error: error).runModal() }
-    }
+    @objc private func toggleBreaks() { UserDefaults.standard.set(!Prefs.keepBreaks, forKey: "keepBreaks") }
+    @objc private func openSettings() { settings.show() }
 }
 
-MainActor.assumeIsolated {
-    let app = NSApplication.shared
-    let delegate = App()
-    app.delegate = delegate
-    app.setActivationPolicy(.accessory)
-    withExtendedLifetime(delegate) { app.run() }
-}
+MainActor.assumeIsolated { Agent.run(App()) }

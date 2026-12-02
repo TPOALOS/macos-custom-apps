@@ -1,6 +1,6 @@
 import AppKit
+import Common
 import NetMeterCore
-import ServiceManagement
 
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -8,22 +8,39 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var timer: Timer?
     private var last: [String: Counter] = [:]
     private var lastTime = ProcessInfo.processInfo.systemUptime
+    private var rates = (down: 0.0, up: 0.0)
     private var total = Counter(down: 0, up: 0)
-    private var showUpload: Bool {
-        get { UserDefaults.standard.object(forKey: "showUpload") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "showUpload") }
-    }
+    private lazy var settings = SettingsWindow("NetMeter Settings") { SettingsView() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if UserDefaults.standard.object(forKey: "showUpload") as? Bool == false {          // the setting of 0.1
+            UserDefaults.standard.set("down", forKey: "show")
+        }
+        UserDefaults.standard.removeObject(forKey: "showUpload")
+        UserDefaults.standard.register(defaults: Prefs.standard)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
+        start()
+        draw()
+        Agent.onSettingsChange { [weak self] in
+            guard let self else { return }
+            if self.timer?.timeInterval != Prefs.interval { self.start() }
+            self.draw()
+        }
+        // what came in while the Mac slept is not a speed
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.start() }
+        }
+    }
+
+    private func start() {
+        timer?.invalidate()
         last = readCounters()
-        draw(0, 0)
-        let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
-        t.tolerance = 0.3
+        lastTime = ProcessInfo.processInfo.systemUptime
+        let t = Timer(timeInterval: Prefs.interval, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        t.tolerance = Prefs.interval / 8
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -31,55 +48,28 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func tick() {
         let now = readCounters(), time = ProcessInfo.processInfo.systemUptime
         let d = Traffic.between(last, now)
-        let seconds = time - lastTime
+        rates = (Traffic.rate(d.down, over: time - lastTime), Traffic.rate(d.up, over: time - lastTime))
         (last, lastTime) = (now, time)
         total.down += d.down
         total.up += d.up
-        draw(Traffic.rate(d.down, over: seconds), Traffic.rate(d.up, over: seconds))
+        draw()
     }
 
-    private func draw(_ down: Double, _ up: Double) {
-        let d = "\u{2193} \(Traffic.text(down))/s", u = "\u{2191} \(Traffic.text(up))/s"
-        item.button?.title = showUpload ? d + "  " + u : d
-        item.button?.setAccessibilityLabel("Down \(Traffic.text(down)) per second, up \(Traffic.text(up)) per second")
+    private func draw() {
+        let m = Meter(twoLines: Prefs.twoLines, down: Prefs.down, up: Prefs.up, bits: Prefs.bits, arrows: Prefs.arrows)
+        item.button?.image = m.image(down: rates.down, up: rates.up)
+        item.button?.setAccessibilityLabel("Down \(Traffic.text(rates.down, bits: Prefs.bits)) per second, up \(Traffic.text(rates.up, bits: Prefs.bits)) per second")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(NSMenuItem(title: "Since the start: \u{2193} \(Traffic.text(Double(total.down))), \u{2191} \(Traffic.text(Double(total.up)))", action: nil, keyEquivalent: ""))
-        menu.addItem(.separator())
-        let s = NSMenuItem(title: "Show Upload", action: #selector(toggleUpload), keyEquivalent: "")
-        s.target = self
-        s.state = showUpload ? .on : .off
-        menu.addItem(s)
-        menu.addItem(loginItem())
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit NetMeter", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(Agent.item("Since the start: \u{2193} \(Traffic.text(Double(total.down))), \u{2191} \(Traffic.text(Double(total.up)))", nil, nil))
+        menu.addItem(Agent.item("Count From Zero", self, #selector(zero)))
+        Agent.addFooter(to: menu, name: "NetMeter", target: self, settings: #selector(openSettings))
     }
 
-    @objc private func toggleUpload() {
-        showUpload.toggle()
-        tick()
-    }
-
-    private func loginItem() -> NSMenuItem {
-        let i = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
-        i.target = self
-        i.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        return i
-    }
-
-    @objc private func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-        } catch { NSAlert(error: error).runModal() }
-    }
+    @objc private func zero() { total = Counter(down: 0, up: 0) }
+    @objc private func openSettings() { settings.show() }
 }
 
-MainActor.assumeIsolated {
-    let app = NSApplication.shared
-    let delegate = App()
-    app.delegate = delegate
-    app.setActivationPolicy(.accessory)
-    withExtendedLifetime(delegate) { app.run() }
-}
+MainActor.assumeIsolated { Agent.run(App()) }

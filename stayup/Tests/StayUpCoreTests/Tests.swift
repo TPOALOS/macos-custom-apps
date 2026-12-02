@@ -27,3 +27,20 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
     #expect(!Rules.mustStop(Power(onBattery: false, percent: 5)))
     #expect(!Rules.mustStop(Power(onBattery: true, percent: nil)))
 }
+
+@Test func batteryLimit() {
+    let p = Power(onBattery: true, percent: 25)
+    #expect(Rules.mustStop(p, below: 30) && !Rules.mustStop(p, below: 20))
+    #expect(!Rules.mustStop(Power(onBattery: true, percent: 1), below: 0))
+}
+
+@Test func durations() {
+    #expect(Durations.parse("90, 15 ; 15,0, 99999 x") == [15, 90])
+    #expect(Durations.parse("") == Durations.standard && Durations.parse("-") == Durations.standard)
+    #expect(Durations.parse((1...20).map(String.init).joined(separator: ",")).count == 8)
+    #expect(Durations.title(30) == "30 Minutes" && Durations.title(60) == "1 Hour" && Durations.title(90) == "1 Hour 30 Minutes" && Durations.title(121) == "2 Hours 1 Minute")
+}
+
+@Test func menuBarText() {
+    #expect(Session(start: t0, minutes: 65).short(at: t0) == "1:05" && Session(start: t0, minutes: 42).short(at: t0) == "42m" && Session(start: t0, minutes: nil).short(at: t0) == nil)
+}

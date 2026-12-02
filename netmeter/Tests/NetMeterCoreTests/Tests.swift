@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NetMeterCore
 
@@ -28,4 +29,12 @@ import Testing
 
 @Test func rates() {
     #expect(Traffic.rate(3000, over: 1.5) == 2000 && Traffic.rate(3000, over: 0) == 0)
+}
+
+@Test func bits() {
+    #expect(Traffic.text(125_000, bits: true) == "1.0 Mb" && Traffic.text(1000, bits: true) == "8 Kb")
+    for b in [false, true] {
+        let most = Traffic.widest(bits: b).map(\.count).max()!
+        for e in 0..<11 { for d in [1.0, 4.4, 9.9, 9.99] { #expect(Traffic.text(d * pow(10, Double(e)), bits: b).count <= most) } }
+    }
 }

@@ -1,27 +1,34 @@
 import AppKit
 import Carbon.HIToolbox
+import Common
 import HuePickCore
-import ServiceManagement
 
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
-    private var hotKey: HotKey?
+    private var hotKey: HotKey!
+    private let hud = HUD()
+    private lazy var settings = SettingsWindow("HuePick Settings") { [unowned self] in SettingsView(hotKey: hotKey) }
     private var sampler: NSColorSampler?
     private var palette = Palette()
-    private var format: Format {
-        get { UserDefaults.standard.string(forKey: "format").flatMap(Format.init) ?? .hex }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "format") }
-    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let d = UserDefaults.standard.data(forKey: "palette"), let c = try? JSONDecoder().decode([Hue].self, from: d) { palette = Palette(c) }
+        UserDefaults.standard.register(defaults: Prefs.standard)
+        palette = Palette(capacity: Prefs.capacity)
+        if let d = UserDefaults.standard.data(forKey: "palette"), let c = try? JSONDecoder().decode([Hue].self, from: d) { palette = Palette(c, capacity: Prefs.capacity) }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "eyedropper", accessibilityDescription: "HuePick")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
-        hotKey = HotKey(id: 1, key: kVK_ANSI_C, modifiers: controlKey | optionKey) { [weak self] in self?.pick() }
+        hotKey = HotKey(standard: Shortcut(key: kVK_ANSI_C, modifiers: controlKey | optionKey), press: { [weak self] in self?.pick() })
+        Agent.onSettingsChange { [weak self] in self?.apply() }
+    }
+
+    private func apply() {
+        guard palette.capacity != Prefs.capacity else { return }
+        palette.capacity = Prefs.capacity
+        save()
     }
 
     @objc private func pick() {
@@ -45,7 +52,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func copy(_ h: Hue) {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(format.text(h), forType: .string)
+        NSPasteboard.general.setString(Prefs.text(h), forType: .string)
+        if Prefs.message { hud.show(Prefs.text(h), icon: .colour(Double(h.r) / 255, Double(h.g) / 255, Double(h.b) / 255), place: Prefs.place, for: 1.6) }
     }
 
     private func swatch(_ h: Hue) -> NSImage {
@@ -61,17 +69,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let p = NSMenuItem(title: "Pick a Colour", action: #selector(pick), keyEquivalent: "c")
-        p.keyEquivalentModifierMask = [.control, .option]
-        p.target = self
+        let p = Agent.item("Pick a Colour", self, #selector(pick))
+        hotKey.shortcut?.show(in: p)
         menu.addItem(p)
-        if hotKey == nil { menu.addItem(NSMenuItem(title: "The shortcut \u{2303}\u{2325}C is used by another app", action: nil, keyEquivalent: "")) }
         if let h = palette.colours.first {
-            menu.addItem(NSMenuItem(title: "Contrast: \(h.contrastText(with: .white)) on white, \(h.contrastText(with: .black)) on black", action: nil, keyEquivalent: ""))
             menu.addItem(.separator())
+            if Prefs.contrast { menu.addItem(Agent.item("Contrast: \(h.contrastText(with: .white)) on white, \(h.contrastText(with: .black)) on black", nil, nil)) }
         }
         for (n, h) in palette.colours.enumerated() {
-            let i = NSMenuItem(title: format.text(h), action: #selector(copyAgain(_:)), keyEquivalent: "")
+            let i = NSMenuItem(title: Prefs.text(h), action: #selector(copyAgain(_:)), keyEquivalent: "")
             i.image = swatch(h)
             i.tag = n
             i.target = self
@@ -81,19 +87,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for f in Format.allCases {
             let i = NSMenuItem(title: "Copy as \(f.title)", action: #selector(choose(_:)), keyEquivalent: "")
             i.representedObject = f.rawValue
-            i.state = f == format ? .on : .off
+            i.state = f == Prefs.format ? .on : .off
             i.target = self
             menu.addItem(i)
         }
         menu.addItem(.separator())
-        if !palette.colours.isEmpty {
-            let c = NSMenuItem(title: "Clear", action: #selector(clear), keyEquivalent: "")
-            c.target = self
-            menu.addItem(c)
-        }
-        menu.addItem(loginItem())
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit HuePick", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        if !palette.colours.isEmpty { menu.addItem(Agent.item("Clear", self, #selector(clear))) }
+        Agent.addFooter(to: menu, name: "HuePick", target: self, settings: #selector(openSettings))
     }
 
     @objc private func copyAgain(_ sender: NSMenuItem) {
@@ -102,32 +102,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func choose(_ sender: NSMenuItem) {
-        if let f = (sender.representedObject as? String).flatMap(Format.init) { format = f }
+        if let f = (sender.representedObject as? String).flatMap(Format.init) { Prefs.format = f }
     }
 
     @objc private func clear() {
-        palette = Palette()
+        palette = Palette(capacity: Prefs.capacity)
         save()
     }
 
-    private func loginItem() -> NSMenuItem {
-        let i = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
-        i.target = self
-        i.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        return i
-    }
-
-    @objc private func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-        } catch { NSAlert(error: error).runModal() }
-    }
+    @objc private func openSettings() { settings.show() }
 }
 
-MainActor.assumeIsolated {
-    let app = NSApplication.shared
-    let delegate = App()
-    app.delegate = delegate
-    app.setActivationPolicy(.accessory)
-    withExtendedLifetime(delegate) { app.run() }
-}
+MainActor.assumeIsolated { Agent.run(App()) }

@@ -21,12 +21,18 @@ enum Reader {
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
-    /// Recognises text on this Mac.
-    static func read(_ image: CGImage) throws -> [Piece] {
+    static func languages(fast: Bool = false) -> [String] {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
-        request.automaticallyDetectsLanguage = true
+        request.recognitionLevel = fast ? .fast : .accurate
+        return (try? request.supportedRecognitionLanguages()) ?? []
+    }
+
+    /// Recognises text on this Mac.
+    static func read(_ image: CGImage, language: String?, fast: Bool) throws -> [Piece] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = fast ? .fast : .accurate
+        request.usesLanguageCorrection = !fast
+        if let language, languages(fast: fast).contains(language) { request.recognitionLanguages = [language] } else { request.automaticallyDetectsLanguage = true }
         try VNImageRequestHandler(cgImage: image).perform([request])
         return (request.results ?? []).compactMap { r in r.topCandidates(1).first.map { Piece($0.string, r.boundingBox) } }
     }

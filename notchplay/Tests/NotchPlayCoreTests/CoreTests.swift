@@ -89,7 +89,34 @@ private func track(_ p: Player = .spotify, title: String = "A", playing: Bool = 
 
 @Test func scriptsContainNoForeignText() {
     for p in Player.allCases {
+        #expect(Scripts.state(p).hasPrefix("if application \"\(p.name)\" is not running"))
         #expect(Scripts.state(p).contains("tell application \"\(p.name)\""))
-        for c in Scripts.Command.allCases { #expect(Scripts.command(c, p) == "tell application \"\(p.name)\" to \(c.rawValue)") }
+        for c in Scripts.Command.allCases { #expect(Scripts.command(c, p) == "if application \"\(p.name)\" is running then tell application \"\(p.name)\" to \(c.rawValue)") }
     }
+}
+
+@Test func toggling() {
+    let t = track().toggled(at: t0.addingTimeInterval(5))
+    #expect(!t.playing && t.position == 15 && t.position(at: t0.addingTimeInterval(50)) == 15)
+    #expect(t.toggled(at: t0.addingTimeInterval(50)).position(at: t0.addingTimeInterval(51)) == 16)
+}
+
+@Test func onlyChosenPlayers() {
+    let both = [track(.spotify, at: 9), track(.music, playing: false, at: 1)]
+    #expect(Chooser.pick(both, players: [.music])?.player == .music && Chooser.pick(both, players: []) == nil)
+}
+
+@Test func sizesAndWindow() {
+    let screen = CGRect(x: 0, y: 0, width: 1280, height: 828)
+    for size in IslandSize.allCases {
+        let l = IslandLayout(screen: screen, safeTop: 0, left: nil, right: nil, menuBarHeight: 24, size: size)
+        #expect(l.window.contains(l.open) && l.window.midX == l.open.midX && l.window.maxY == screen.maxY && l.open.contains(l.closed))
+        #expect(l.holds(CGPoint(x: l.open.midX, y: screen.maxY)) && !l.holds(CGPoint(x: l.open.midX, y: l.open.minY - 20)))
+    }
+}
+
+@Test func accentIsVividAndBright() {
+    #expect(Accent.pick([]) == nil && Accent.pick(Array(repeating: .init(0.5, 0.5, 0.5), count: 9)) == nil && Accent.pick([.init(0, 0, 0)]) == nil)
+    let c = Accent.pick([.init(0.1, 0.1, 0.1), .init(0, 0, 0.4), .init(0.9, 0.9, 0.9)])!
+    #expect(c.b > 0.9 && c.b > c.r && c.r >= 0.25)
 }

@@ -10,4 +10,6 @@ Small macOS apps that the system does not come with. Plain Swift, no dependencie
 <img src="huepick/docs/icon.png" width="28" align="absmiddle" alt=""> **[huepick](huepick)** · pick a colour and its contrast\
 <img src="netmeter/docs/icon.png" width="28" align="absmiddle" alt=""> **[netmeter](netmeter)** · the network speed in the menu bar
 
+The shortcuts and the rest can be changed in the settings of each app. [common](common) holds what they share.
+
 Needs macOS 14. The apps are not notarised by Apple: open one once, then choose **Open Anyway** in System Settings, Privacy & Security.

@@ -8,7 +8,7 @@ Press ⌃⌥G and draw a rectangle: the text in it is on the clipboard. For pict
 scripts/build.sh grabtext && open grabtext/GrabText.app        # from the top folder
 ```
 
-**Keep Line Breaks** in the menu can be turned off to get one paragraph. Columns next to each other are read across, so grab one at a time.
+**Keep Line Breaks** in the menu can be turned off to get one paragraph. In the settings: the shortcut, the language, and fast recognition. Columns next to each other are read across, so grab one at a time.
 
 ## Privacy
 
