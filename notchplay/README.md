@@ -8,11 +8,19 @@ Shows the song that is playing around the MacBook notch. Move the pointer there 
 
 Works with Spotify and Apple Music. On a screen without a notch it sits at the top centre.
 
+## Install
+
+Download the DMG from the [releases](https://github.com/TPOALOS/macos-custom-apps/releases), open it and drag NotchPlay to Applications.
+Needs macOS 14 and Apple silicon.
+
+The app is not notarised by Apple, so macOS blocks it the first time. Open it once, then choose **Open Anyway** in System Settings,
+Privacy & Security. Or build it yourself with the Xcode command line tools:
+
 ```bash
 ./build.sh && open NotchPlay.app
 ```
 
-Needs macOS 14 and the Xcode command line tools. Quit it, or have it open at login, from the note in the menu bar.
+Quit it, or have it open at login, from the note in the menu bar.
 
 ## Permission
 
