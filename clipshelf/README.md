@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # ClipShelf
 
 The last 30 texts you copied, in the menu bar or with ⌃⌥V. Choose one and it is on the clipboard again.

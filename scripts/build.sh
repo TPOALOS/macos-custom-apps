@@ -6,7 +6,8 @@ plist() { /usr/libexec/PlistBuddy -c "Print $1" Info.plist; }
 name="$(plist CFBundleName)"
 swift build -c release
 app="$name.app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp "$(swift build -c release --show-bin-path)/$name" "$app/Contents/MacOS/$name"
 strip -S -x "$app/Contents/MacOS/$name"     # no debug information: it names folders of the build machine
 cp Info.plist "$app/Contents/Info.plist"

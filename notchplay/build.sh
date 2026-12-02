@@ -5,7 +5,8 @@ cd "$(dirname "$0")"
 swift build -c release
 bin="$(swift build -c release --show-bin-path)/NotchPlay"
 app="NotchPlay.app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp "$bin" "$app/Contents/MacOS/NotchPlay"
 strip -S -x "$app/Contents/MacOS/NotchPlay"     # no debug information: it names folders of the build machine
 cat > "$app/Contents/Info.plist" <<'PLIST'
@@ -15,9 +16,10 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>io.github.tpoalos.notchplay</string>
 <key>CFBundleName</key><string>NotchPlay</string>
 <key>CFBundleExecutable</key><string>NotchPlay</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>NotchPlay asks Spotify or Music what is playing, and sends play, pause and skip.</string>

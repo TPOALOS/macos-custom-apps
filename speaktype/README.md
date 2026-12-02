@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # SpeakType
 
 Press ⌃⌥D, speak, press it again: the text appears where the cursor is.

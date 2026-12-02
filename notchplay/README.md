@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # NotchPlay
 
 Shows the song that is playing around the MacBook notch. Move the pointer there to see the title, the time and the buttons.

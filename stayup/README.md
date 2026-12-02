@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # StayUp
 
 Keeps the Mac awake for 30 minutes, an hour, two hours or until you turn it off. Lives in the menu bar.
