@@ -11,6 +11,40 @@ public protocol Feature: AnyObject {
     /// The items of its menu, without Settings and Quit.
     func fill(_ menu: NSMenu)
     var settings: AnyView { get }
+    /// What can be done with one click from the menu of Combo.
+    var quick: [Quick] { get }
+    /// Too many settings for a window that shows them all.
+    var scrolls: Bool { get }
+}
+
+public extension Feature {
+    var quick: [Quick] { [] }
+    var scrolls: Bool { false }
+}
+
+public struct Quick {
+    public let title: String
+    public let symbol: String
+    public let shortcut: Shortcut?
+    public let on: Bool
+    public let action: () -> Void
+    public init(_ title: String, symbol: String, shortcut: Shortcut? = nil, on: Bool = false, action: @escaping () -> Void) {
+        (self.title, self.symbol, self.shortcut, self.on, self.action) = (title, symbol, shortcut, on, action)
+    }
+}
+
+/// A menu item that runs a closure.
+public final class ActionItem: NSMenuItem {
+    private let run: () -> Void
+    public init(_ title: String, symbol: String? = nil, action run: @escaping () -> Void) {
+        self.run = run
+        super.init(title: title, action: #selector(go), keyEquivalent: "")
+        target = self
+        image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+    }
+
+    required init(coder: NSCoder) { fatalError("not used") }
+    @objc private func go() { run() }
 }
 
 /// Settings with their standard values. Combo gives each feature a store of its own, because the names repeat.
@@ -58,11 +92,27 @@ public extension EnvironmentValues {
     }
 }
 
+private struct SoloForm: View {
+    let settings: AnyView, scrolls: Bool
+    var body: some View {
+        if scrolls {
+            Form { rows }.formStyle(.grouped).scrollContentBackground(.hidden).frame(width: 480, height: 620)
+        } else {
+            SettingsForm { rows }
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        settings
+        ThemeSection()
+    }
+}
+
 /// Runs one feature as an app.
 @MainActor
 final class Solo: NSObject, NSApplicationDelegate {
     let feature: Feature
-    private lazy var window = SettingsWindow("\(feature.name) Settings") { [unowned self] in feature.settings }
+    private lazy var window = SettingsWindow("\(feature.name) Settings") { [unowned self] in AnyView(SoloForm(settings: feature.settings, scrolls: feature.scrolls)) }
     init(_ feature: Feature) { self.feature = feature }
 
     func applicationDidFinishLaunching(_ notification: Notification) { feature.start() }

@@ -29,3 +29,8 @@ private let standard = Shortcut(key: kVK_ANSI_D, modifiers: controlKey | optionK
     #expect(Shortcut(key: kVK_F5, modifiers: 0).text == "F5")
     #expect(Keyboard.key(for: "v").flatMap(Keyboard.character) == "v")
 }
+
+@Test func themeAlwaysHasAColour() {
+    #expect(Theme.accent(nil).id == "graphite" && Theme.accent("nonsense").id == "graphite" && Theme.accent("sage").id == "sage")
+    #expect(Set(Theme.accents.map(\.id)).count == Theme.accents.count)
+}

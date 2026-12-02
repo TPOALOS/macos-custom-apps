@@ -9,16 +9,11 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
     private let title: String
     private let make: () -> AnyView
     private var window: NSWindow?
+    private let observers = Observers()
 
-    public init<V: View>(_ title: String, @ViewBuilder content: @escaping () -> V) {
-        self.title = title
-        make = { AnyView(SettingsForm { content() }) }
-    }
-
-    /// For a view that has its own layout and size.
     public init(_ title: String, view: @escaping () -> AnyView) {
         self.title = title
-        make = view
+        make = { AnyView(view().modifier(Themed())) }
     }
 
     public func show() {
@@ -27,17 +22,22 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
             host.sizingOptions = [.preferredContentSize]
             let w = NSWindow(contentViewController: host)
             w.styleMask = [.titled, .closable]
+            w.titlebarAppearsTransparent = true
+            w.backgroundColor = Theme.background
             w.title = title
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.center()
             window = w
+            Theme.apply(to: w)
+            observers.add(Theme.changed) { [weak w] in if let w { Theme.apply(to: w) } }
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
 
     public func windowWillClose(_ notification: Notification) {
+        observers.removeAll()
         DispatchQueue.main.async { [weak self] in self?.window = nil }      // not while it is still closing; made anew the next time
     }
 }
@@ -48,6 +48,7 @@ public struct SettingsForm<Content: View>: View {
     public var body: some View {
         Form { content }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .scrollDisabled(true)
             .frame(width: 440)
             .fixedSize(horizontal: false, vertical: true)

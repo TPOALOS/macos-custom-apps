@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-let apps = ["NotchPlay", "SpeakType", "ClipShelf", "StayUp", "GrabText", "HuePick", "NetMeter"]
+let apps = ["NotchPlay", "SpeakType", "ClipShelf", "StayUp", "GrabText", "HuePick", "NetMeter", "FineTune"]
 
 let package = Package(
     name: "Combo",

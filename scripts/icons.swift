@@ -125,9 +125,17 @@ let icons: [(String, Draw)] = [
         arrow(376, 300, 724, rgb(0x59D0FF))
         arrow(648, 724, 300, white)
     }),
+    // three sliders, one of them moved
+    ("finetune", { c in
+        base(c, top: 0x34403A, bottom: 0x131815)
+        for (y, x, hex) in [(660, 620, 0xF7F6F2), (512, 400, 0xA8D5A2), (364, 560, 0xF7F6F2)] as [(CGFloat, CGFloat, Int)] {
+            round(c, CGRect(x: 262, y: y - 20, width: 500, height: 40), 20, rgb(0xF7F6F2, 0.28))
+            c.setFillColor(rgb(hex)); c.fillEllipse(in: CGRect(x: x - 56, y: y - 56, width: 112, height: 112))
+        }
+    }),
 ]
 
-// seven cells, one for each app and in its colour
+// cells in the colours of the apps
 func cell(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: CGColor) {
     let corners = (0..<6).map { i -> CGPoint in
         let a = CGFloat(i) * .pi / 3 + .pi / 2

@@ -3,7 +3,24 @@ import ComboCore
 import Common
 import SwiftUI
 
-/// The comb in the menu bar. Its middle is filled while the Mac is kept awake.
+/// The icon in the menu bar. It is filled while the Mac is kept awake.
+enum MenuIcon: String, CaseIterable, Identifiable {
+    case comb, hexagon, dots, circle
+    var id: String { rawValue }
+    static var chosen: MenuIcon { MenuIcon(rawValue: UserDefaults.standard.string(forKey: "menuIcon") ?? "") ?? .comb }
+
+    func image(filled: Bool) -> NSImage {
+        let name: String
+        switch self {
+        case .comb: return Combo.comb(filled: filled)
+        case .hexagon: name = filled ? "hexagon.fill" : "hexagon"
+        case .dots: name = filled ? "circle.grid.2x2.fill" : "circle.grid.2x2"
+        case .circle: name = filled ? "circle.circle.fill" : "circle.circle"
+        }
+        return NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? Combo.comb(filled: filled)
+    }
+}
+
 func comb(filled: Bool) -> NSImage {
     let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { r in
         NSColor.black.setFill()
@@ -37,6 +54,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let parts = Parts()
     private var item: NSStatusItem!
     private var submenus: [NSMenu: String] = [:]
+    private var awake = false
+    private var shown = MenuIcon.comb
+    private let observers = Observers()
     private lazy var window = SettingsWindow("Combo Settings") { [unowned self] in AnyView(SettingsView(parts: parts)) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -46,6 +66,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         show(awake: false)
         parts.onAwake = { [weak self] in self?.show(awake: $0) }
+        observers.settings { [weak self] in
+            guard let self, self.shown != MenuIcon.chosen else { return }
+            self.show(awake: self.awake)
+        }
         parts.startAll()
         if Choice(.standard).isFirstStart() { window.show() }
     }
@@ -58,7 +82,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func show(awake: Bool) {
-        let i = comb(filled: awake)
+        self.awake = awake
+        shown = MenuIcon.chosen
+        let i = shown.image(filled: awake)
         i.accessibilityDescription = awake ? "Combo, the Mac is kept awake" : "Combo"
         item.button?.image = i
     }
@@ -70,11 +96,19 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         submenus = [:]
-        for p in Part.all where parts.running[p.id] != nil {
+        let running = Part.all.filter { parts.running[$0.id] != nil }
+        if UserDefaults.standard.object(forKey: "quick") as? Bool ?? true {
+            for q in running.flatMap({ parts.running[$0.id]?.quick ?? [] }) {
+                let i = ActionItem(q.title, symbol: q.symbol, action: q.action)
+                q.shortcut?.show(in: i)
+                i.state = q.on ? .on : .off
+                menu.addItem(i)
+            }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+        }
+        for p in running {
             let i = Agent.item(p.name, nil, nil)
-            let icon = p.icon
-            icon?.size = NSSize(width: 20, height: 20)
-            i.image = icon
+            i.image = NSImage(systemSymbolName: p.symbol, accessibilityDescription: nil)
             let sub = NSMenu()
             sub.delegate = self
             submenus[sub] = p.id

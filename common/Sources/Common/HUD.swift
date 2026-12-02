@@ -79,26 +79,30 @@ public final class HUD {
 
 struct HUDView: View {
     @ObservedObject var model: HUD.Model
+    @AppStorage("theme.look", store: .standard) private var look = "system"
+    @Environment(\.colorScheme) private var scheme
+    private var dark: Bool { look == "system" ? scheme == .dark : look == "dark" }
+    private var ink: Color { dark ? .white : Color(white: 0.12) }
 
     var body: some View {
         HStack(spacing: 12) {
             switch model.icon {
             case .none: EmptyView()
-            case .symbol(let s): Image(systemName: s).font(.system(size: 17, weight: .medium))
+            case .symbol(let s): Image(systemName: s).font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.colour(dark: dark))
             case .colour(let r, let g, let b):
                 RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(.sRGB, red: r, green: g, blue: b))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.white.opacity(0.35)))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(ink.opacity(0.3)))
                     .frame(width: 26, height: 26)
-            case .level: Level(value: model.level)
+            case .level: Level(value: model.level).foregroundStyle(Theme.colour(dark: dark))
             }
             Text(model.text).font(.system(size: 14, weight: .medium)).lineLimit(2).truncationMode(.head).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(ink)
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: 0.11).opacity(0.95)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.12)))
-        .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(white: dark ? 0.13 : 0.98).opacity(0.97)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(ink.opacity(0.1)))
+        .shadow(color: .black.opacity(dark ? 0.28 : 0.16), radius: 12, y: 4)
         .frame(maxWidth: HUD.size.width - 48)
         .scaleEffect(model.visible ? 1 : 0.94)
         .opacity(model.visible ? 1 : 0)

@@ -10,8 +10,11 @@ Small macOS apps that the system does not come with. Plain Swift, no dependencie
 <img src="stayup/docs/icon.png" width="28" align="absmiddle" alt=""> **[stayup](stayup)** · keep the Mac awake for a while\
 <img src="grabtext/docs/icon.png" width="28" align="absmiddle" alt=""> **[grabtext](grabtext)** · copy text from anything on the screen\
 <img src="huepick/docs/icon.png" width="28" align="absmiddle" alt=""> **[huepick](huepick)** · pick a colour and its contrast\
-<img src="netmeter/docs/icon.png" width="28" align="absmiddle" alt=""> **[netmeter](netmeter)** · the network speed in the menu bar
+<img src="netmeter/docs/icon.png" width="28" align="absmiddle" alt=""> **[netmeter](netmeter)** · the network speed in the menu bar\
+<img src="finetune/docs/icon.png" width="28" align="absmiddle" alt=""> **[finetune](finetune)** · settings of macOS that are hard to find
 
 The shortcuts and the rest can be changed in the settings of each app. [common](common) holds what they share.
 
-Needs macOS 14. The apps are not notarised by Apple: open one once, then choose **Open Anyway** in System Settings, Privacy & Security.
+Needs macOS 14. The apps run with the hardened runtime and only the permissions they need, but they are not notarised by Apple, which needs a
+paid developer account: open one once, then choose **Open Anyway** in System Settings, Privacy & Security. Compare the SHA-256 of a download with
+the one in its release, or build it yourself. With an account, `SIGN_ID` and `NOTARY_PROFILE` make `scripts/build.sh` sign and notarise.

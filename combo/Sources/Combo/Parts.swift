@@ -2,6 +2,7 @@ import AppKit
 import ClipShelfKit
 import ComboCore
 import Common
+import FineTuneKit
 import GrabTextKit
 import HuePickKit
 import NetMeterKit
@@ -14,6 +15,7 @@ struct Part: Identifiable {
     let id: String
     let name: String
     let summary: String
+    let symbol: String
     let make: @MainActor (UserDefaults) -> Feature
 
     @MainActor var icon: NSImage? { Part.icon(id) }
@@ -26,13 +28,14 @@ struct Part: Identifiable {
     var store: UserDefaults { UserDefaults(suiteName: "io.github.tpoalos.combo.\(id)") ?? .standard }
 
     static let all = [
-        Part(id: "notchplay", name: "NotchPlay", summary: "The playing song around the notch") { NotchPlayFeature(store: $0, embedded: true) },
-        Part(id: "speaktype", name: "SpeakType", summary: "Dictate into any app") { SpeakTypeFeature(store: $0, embedded: true) },
-        Part(id: "clipshelf", name: "ClipShelf", summary: "The last things you copied") { ClipShelfFeature(store: $0, embedded: true) },
-        Part(id: "stayup", name: "StayUp", summary: "Keep the Mac awake for a while") { StayUpFeature(store: $0, embedded: true) },
-        Part(id: "grabtext", name: "GrabText", summary: "Copy text from anything on the screen") { GrabTextFeature(store: $0, embedded: true) },
-        Part(id: "huepick", name: "HuePick", summary: "Pick a colour and its contrast") { HuePickFeature(store: $0, embedded: true) },
-        Part(id: "netmeter", name: "NetMeter", summary: "The network speed in the menu bar") { NetMeterFeature(store: $0, embedded: true) },
+        Part(id: "notchplay", name: "NotchPlay", summary: "The playing song around the notch", symbol: "music.note") { NotchPlayFeature(store: $0, embedded: true) },
+        Part(id: "speaktype", name: "SpeakType", summary: "Dictate into any app", symbol: "mic") { SpeakTypeFeature(store: $0, embedded: true) },
+        Part(id: "clipshelf", name: "ClipShelf", summary: "The last things you copied", symbol: "list.clipboard") { ClipShelfFeature(store: $0, embedded: true) },
+        Part(id: "stayup", name: "StayUp", summary: "Keep the Mac awake for a while", symbol: "cup.and.saucer") { StayUpFeature(store: $0, embedded: true) },
+        Part(id: "grabtext", name: "GrabText", summary: "Copy text from anything on the screen", symbol: "text.viewfinder") { GrabTextFeature(store: $0, embedded: true) },
+        Part(id: "huepick", name: "HuePick", summary: "Pick a colour and its contrast", symbol: "eyedropper") { HuePickFeature(store: $0, embedded: true) },
+        Part(id: "netmeter", name: "NetMeter", summary: "The network speed in the menu bar", symbol: "arrow.up.arrow.down") { NetMeterFeature(store: $0, embedded: true) },
+        Part(id: "finetune", name: "FineTune", summary: "Settings of macOS that are hard to find", symbol: "slider.horizontal.3") { FineTuneFeature(store: $0, embedded: true) },
     ]
 }
 

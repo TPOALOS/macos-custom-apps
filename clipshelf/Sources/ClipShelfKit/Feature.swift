@@ -78,6 +78,11 @@ public final class ClipShelfFeature: NSObject, NSMenuDelegate, Feature {
 
     public func menuNeedsUpdate(_ menu: NSMenu) { Agent.fillSolo(menu, self) }
 
+    public var quick: [Quick] {
+        // once the menu it was chosen from has gone
+        [Quick("Copied Texts", symbol: "list.clipboard", shortcut: hotKey.shortcut) { [weak self] in DispatchQueue.main.async { self?.popUp() } }]
+    }
+
     public func fill(_ menu: NSMenu) {
         if denied { menu.addItem(Agent.item("Allow pasting from other apps in System Settings, Privacy", nil, nil)) }
         if shelf.items.isEmpty, shelf.pinned.isEmpty { menu.addItem(Agent.item(paused ? "Paused" : "Nothing copied yet", nil, nil)) }

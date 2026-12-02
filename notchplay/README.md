@@ -19,7 +19,7 @@ The app is not notarised by Apple, so macOS blocks it the first time. Open it on
 Privacy & Security. Or build it yourself with the Xcode command line tools:
 
 ```bash
-./build.sh && open NotchPlay.app
+scripts/build.sh notchplay && open notchplay/NotchPlay.app        # from the top folder
 ```
 
 The settings are in the note in the menu bar: size, colour, opening by pointer or click, what happens while paused, which screen and which players.
@@ -40,11 +40,5 @@ Spotify's image servers. Nothing else uses the network, and nothing is stored.
 - Only Spotify and Music. macOS has no public way to see what browsers and other apps play.
 - The app is signed for this Mac only (ad hoc), so macOS may ask for the permission again after a rebuild.
 - The bars move while music plays; they do not follow the sound.
-
-## Tests
-
-```bash
-./test.sh
-```
 
 MIT licensed.

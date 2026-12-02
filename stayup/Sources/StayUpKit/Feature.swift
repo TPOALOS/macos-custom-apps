@@ -152,6 +152,10 @@ public final class StayUpFeature: NSObject, NSMenuDelegate, Feature {
 
     public func menuNeedsUpdate(_ menu: NSMenu) { Agent.fillSolo(menu, self) }
 
+    public var quick: [Quick] {
+        [Quick(session.flatMap { $0.remaining(at: Date()) }.map { "Awake for \($0)" } ?? "Keep Awake", symbol: Prefs.icon.off, shortcut: hotKey.shortcut, on: session != nil) { [weak self] in self?.toggle() }]
+    }
+
     public func fill(_ menu: NSMenu) {
         tick()
         let head = session.map { s in s.remaining(at: Date()).map { "Awake for \($0)" } ?? "Awake until you turn it off" } ?? note ?? "Off"

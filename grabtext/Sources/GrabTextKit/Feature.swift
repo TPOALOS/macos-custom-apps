@@ -69,6 +69,8 @@ public final class GrabTextFeature: NSObject, NSMenuDelegate, Feature {
 
     public func menuNeedsUpdate(_ menu: NSMenu) { Agent.fillSolo(menu, self) }
 
+    public var quick: [Quick] { [Quick("Grab Text", symbol: "text.viewfinder", shortcut: hotKey.shortcut) { [weak self] in self?.grab() }] }
+
     public func fill(_ menu: NSMenu) {
         let g = Agent.item("Grab Text", self, #selector(grab))
         hotKey.shortcut?.show(in: g)
