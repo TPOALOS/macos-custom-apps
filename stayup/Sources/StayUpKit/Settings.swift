@@ -3,8 +3,8 @@ import StayUpCore
 import SwiftUI
 
 enum Prefs {
-    static let standard: [String: Any] = ["display": true, "durations": "30, 60, 120", "battery": 20, "time": false, "icon": "cup", "click": "menu", "quick": 60, "notify": true]
-    private static var d: UserDefaults { .standard }
+    nonisolated(unsafe) static let standard: [String: Any] = ["display": true, "durations": "30, 60, 120", "battery": 20, "time": false, "icon": "cup", "click": "menu", "quick": 60, "notify": true]
+    nonisolated(unsafe) static var d = Store(.standard, standard)
     static var display: Bool { d.bool(forKey: "display") }
     static var durations: [Int] { Durations.parse(d.string(forKey: "durations") ?? "") }
     static var battery: Int { Rules.limits.contains(d.integer(forKey: "battery")) ? d.integer(forKey: "battery") : 20 }
@@ -27,20 +27,23 @@ struct SettingsView: View {
     @AppStorage("click") private var click = "menu"
     @AppStorage("quick") private var quick = 60
     @AppStorage("notify") private var notify = true
+    @Environment(\.embedded) private var embedded
 
     var body: some View {
-        Section("Menu bar") {
-            Picker("Icon", selection: $icon) {
-                ForEach(["cup", "sun", "bolt", "eye"], id: \.self) { k in Image(systemName: Prefs.icons[k]!.1).accessibilityLabel(k).tag(k) }
+        if !embedded {
+            Section("Menu bar") {
+                Picker("Icon", selection: $icon) {
+                    ForEach(["cup", "sun", "bolt", "eye"], id: \.self) { k in Image(systemName: Prefs.icons[k]!.1).accessibilityLabel(k).tag(k) }
+                }
+                .pickerStyle(.segmented)
+                Toggle("Show the time that is left", isOn: $time)
+                Picker("A click", selection: $click) { Text("Opens the menu").tag("menu"); Text("Turns it on and off").tag("toggle") }
+                if click == "toggle" { Text("The menu is then on the right button").font(.callout).foregroundStyle(.secondary) }
             }
-            .pickerStyle(.segmented)
-            Toggle("Show the time that is left", isOn: $time)
-            Picker("A click", selection: $click) { Text("Opens the menu").tag("menu"); Text("Turns it on and off").tag("toggle") }
-            if click == "toggle" { Text("The menu is then on the right button").font(.callout).foregroundStyle(.secondary) }
         }
         Section("Staying awake") {
             ShortcutRow("Turn on and off", hotKey)
-            Picker("Shortcut and click last", selection: $quick) {
+            Picker(embedded ? "The shortcut lasts" : "Shortcut and click last", selection: $quick) {
                 ForEach(Array(Set(Durations.parse(durations) + (quick > 0 ? [quick] : []))).sorted(), id: \.self) { Text(Durations.title($0)).tag($0) }
                 Text("Until I turn it off").tag(0)
             }

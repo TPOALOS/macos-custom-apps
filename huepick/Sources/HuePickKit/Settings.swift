@@ -3,8 +3,8 @@ import HuePickCore
 import SwiftUI
 
 enum Prefs {
-    static let standard: [String: Any] = ["format": "hex", "lowercase": false, "bare": false, "capacity": 12, "contrast": true, "message": true, "place": "bottom"]
-    private static var d: UserDefaults { .standard }
+    nonisolated(unsafe) static let standard: [String: Any] = ["format": "hex", "lowercase": false, "bare": false, "capacity": 12, "contrast": true, "message": true, "place": "bottom"]
+    nonisolated(unsafe) static var d = Store(.standard, standard)
     static var format: Format {
         get { d.string(forKey: "format").flatMap(Format.init) ?? .hex }
         set { d.set(newValue.rawValue, forKey: "format") }

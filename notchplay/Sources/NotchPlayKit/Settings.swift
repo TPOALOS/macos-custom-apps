@@ -3,9 +3,9 @@ import NotchPlayCore
 import SwiftUI
 
 enum Prefs {
-    static let standard: [String: Any] = ["size": "regular", "opens": "hover", "hoverDelay": 0.12, "paused": "keep", "screen": "notch", "tint": "cover", "bars": true, "cover": true, "title": true,
+    nonisolated(unsafe) static let standard: [String: Any] = ["size": "regular", "opens": "hover", "hoverDelay": 0.12, "paused": "keep", "screen": "notch", "tint": "cover", "bars": true, "cover": true, "title": true,
                                           "menuIcon": true, "spotify": true, "music": true]
-    private static var d: UserDefaults { .standard }
+    nonisolated(unsafe) static var d = Store(.standard, standard)
     static var size: IslandSize { IslandSize(rawValue: d.string(forKey: "size") ?? "") ?? .regular }
     static var opensOnClick: Bool { d.string(forKey: "opens") == "click" }
     static var hoverDelay: Double { min(1, max(0.05, d.double(forKey: "hoverDelay"))) }
@@ -29,6 +29,7 @@ struct SettingsView: View {
     @AppStorage("menuIcon") private var menuIcon = true
     @AppStorage("spotify") private var spotify = true
     @AppStorage("music") private var music = true
+    @Environment(\.embedded) private var embedded
 
     var body: some View {
         Section("Look") {
@@ -50,12 +51,14 @@ struct SettingsView: View {
             Toggle("Spotify", isOn: $spotify)
             Toggle("Music", isOn: $music)
         }
-        Section {
-            Toggle(isOn: $menuIcon) {
-                Text("Show the icon in the menu bar")
-                if !menuIcon { Text("Open NotchPlay again to get back here") }
+        if !embedded {
+            Section {
+                LoginRow()
+                Toggle(isOn: $menuIcon) {
+                    Text("Show the icon in the menu bar")
+                    if !menuIcon { Text("Open NotchPlay again to get back here") }
+                }
             }
-            LoginRow()
         }
     }
 }

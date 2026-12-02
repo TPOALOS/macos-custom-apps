@@ -4,10 +4,12 @@ import PackageDescription
 let package = Package(
     name: "ClipShelf",
     platforms: [.macOS(.v14)],
+    products: [.library(name: "ClipShelfKit", targets: ["ClipShelfKit"])],
     dependencies: [.package(path: "../common")],
     targets: [
         .target(name: "ClipShelfCore"),
-        .executableTarget(name: "ClipShelf", dependencies: ["ClipShelfCore", .product(name: "Common", package: "common")]),
+        .target(name: "ClipShelfKit", dependencies: ["ClipShelfCore", .product(name: "Common", package: "common")]),
+        .executableTarget(name: "ClipShelf", dependencies: ["ClipShelfKit", .product(name: "Common", package: "common")]),
         .testTarget(name: "ClipShelfCoreTests", dependencies: ["ClipShelfCore"]),
     ]
 )

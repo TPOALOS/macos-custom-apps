@@ -3,8 +3,8 @@ import NetMeterCore
 import SwiftUI
 
 enum Prefs {
-    static let standard: [String: Any] = ["style": "lines", "show": "both", "bits": false, "interval": 2.0, "arrows": true]
-    private static var d: UserDefaults { .standard }
+    nonisolated(unsafe) static let standard: [String: Any] = ["style": "lines", "show": "both", "bits": false, "interval": 2.0, "arrows": true]
+    nonisolated(unsafe) static var d = Store(.standard, standard)
     static var twoLines: Bool { d.string(forKey: "style") != "line" }
     static var down: Bool { d.string(forKey: "show") != "up" }
     static var up: Bool { d.string(forKey: "show") != "down" }
@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage("bits") private var bits = false
     @AppStorage("interval") private var interval = 2.0
     @AppStorage("arrows") private var arrows = true
+    @Environment(\.embedded) private var embedded
 
     var body: some View {
         Section("Menu bar") {
@@ -28,6 +29,6 @@ struct SettingsView: View {
             Toggle("Show arrows", isOn: $arrows)
             Picker("Update every", selection: $interval) { Text("Second").tag(1.0); Text("2 seconds").tag(2.0); Text("5 seconds").tag(5.0) }
         }
-        Section { LoginRow() }
+        if !embedded { Section { LoginRow() } }
     }
 }

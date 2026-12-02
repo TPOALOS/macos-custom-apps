@@ -4,10 +4,12 @@ import PackageDescription
 let package = Package(
     name: "HuePick",
     platforms: [.macOS(.v14)],
+    products: [.library(name: "HuePickKit", targets: ["HuePickKit"])],
     dependencies: [.package(path: "../common")],
     targets: [
         .target(name: "HuePickCore"),
-        .executableTarget(name: "HuePick", dependencies: ["HuePickCore", .product(name: "Common", package: "common")]),
+        .target(name: "HuePickKit", dependencies: ["HuePickCore", .product(name: "Common", package: "common")]),
+        .executableTarget(name: "HuePick", dependencies: ["HuePickKit", .product(name: "Common", package: "common")]),
         .testTarget(name: "HuePickCoreTests", dependencies: ["HuePickCore"]),
     ]
 )

@@ -127,6 +127,28 @@ let icons: [(String, Draw)] = [
     }),
 ]
 
+// seven cells, one for each app and in its colour
+func cell(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: CGColor) {
+    let corners = (0..<6).map { i -> CGPoint in
+        let a = CGFloat(i) * .pi / 3 + .pi / 2
+        return CGPoint(x: x + size * cos(a), y: y + size * sin(a))
+    }
+    let p = CGMutablePath()
+    p.move(to: CGPoint(x: (corners[5].x + corners[0].x) / 2, y: (corners[5].y + corners[0].y) / 2))
+    for i in 0..<6 { p.addArc(tangent1End: corners[i], tangent2End: corners[(i + 1) % 6], radius: size * 0.26) }
+    p.closeSubpath()
+    c.addPath(p); c.setFillColor(color); c.fillPath()
+}
+
+let all: [(String, Draw)] = icons + [("combo", { c in
+    base(c, top: 0x2A2B45, bottom: 0x0E0E1A)
+    cell(c, 512, 512, 106, white)
+    for (i, hex) in [0xFFC65C, 0xFF7A59, 0xFF8FB8, 0x8E7BFF, 0x59B8FF, 0x5FE0BE].enumerated() {
+        let a = CGFloat(i) * .pi / 3
+        cell(c, 512 + 204 * cos(a), 512 + 204 * sin(a), 106, rgb(hex))
+    }
+})]
+
 func png(_ draw: Draw, _ size: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!.retagging(with: .sRGB)!
@@ -139,7 +161,7 @@ func png(_ draw: Draw, _ size: Int) -> Data {
 
 let fm = FileManager.default
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-for (name, draw) in icons {
+for (name, draw) in all {
     let set = fm.temporaryDirectory.appendingPathComponent("\(name)-\(ProcessInfo.processInfo.processIdentifier).iconset")
     try fm.createDirectory(at: set, withIntermediateDirectories: true)
     for s in [16, 32, 128, 256, 512] {
@@ -154,5 +176,6 @@ for (name, draw) in icons {
     let docs = root.appendingPathComponent("\(name)/docs")
     try fm.createDirectory(at: docs, withIntermediateDirectories: true)
     try png(draw, 256).write(to: docs.appendingPathComponent("icon.png"))
+    try png(draw, 128).write(to: root.appendingPathComponent("combo/Resources/icons/\(name).png"))
     print("\(name)/AppIcon.icns")
 }

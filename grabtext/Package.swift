@@ -4,10 +4,12 @@ import PackageDescription
 let package = Package(
     name: "GrabText",
     platforms: [.macOS(.v14)],
+    products: [.library(name: "GrabTextKit", targets: ["GrabTextKit"])],
     dependencies: [.package(path: "../common")],
     targets: [
         .target(name: "GrabTextCore"),
-        .executableTarget(name: "GrabText", dependencies: ["GrabTextCore", .product(name: "Common", package: "common")]),
+        .target(name: "GrabTextKit", dependencies: ["GrabTextCore", .product(name: "Common", package: "common")]),
+        .executableTarget(name: "GrabText", dependencies: ["GrabTextKit", .product(name: "Common", package: "common")]),
         .testTarget(name: "GrabTextCoreTests", dependencies: ["GrabTextCore"]),
     ]
 )

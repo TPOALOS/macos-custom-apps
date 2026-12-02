@@ -83,15 +83,19 @@ public final class HotKey: ObservableObject {
     @Published public private(set) var refused = false
     public let standard: Shortcut
     private let store: String
+    private let defaults: UserDefaults
     private let id: UInt32
+    private static var next: UInt32 = 1
     private let press: () -> Void
     private let release: () -> Void
     private var ref: EventHotKeyRef?
 
-    public init(store: String = "shortcut", standard: Shortcut, press: @escaping () -> Void, release: @escaping () -> Void = {}) {
+    public init(store: String = "shortcut", in defaults: UserDefaults = .standard, standard: Shortcut, press: @escaping () -> Void, release: @escaping () -> Void = {}) {
         (self.store, self.standard, self.press, self.release) = (store, standard, press, release)
-        id = UInt32(Self.all.count + 1)
-        shortcut = Self.load(UserDefaults.standard.data(forKey: store), standard: standard)
+        self.defaults = defaults
+        id = Self.next
+        Self.next += 1
+        shortcut = Self.load(defaults.data(forKey: store), standard: standard)
         Self.all[id] = self
         Self.install()
         resume()
@@ -108,8 +112,14 @@ public final class HotKey: ObservableObject {
     public func set(_ s: Shortcut?) {
         pause()
         shortcut = s
-        UserDefaults.standard.set(s.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: store)
+        defaults.set(s.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: store)
         resume()
+    }
+
+    /// Gives the keys back for good.
+    public func remove() {
+        pause()
+        Self.all[id] = nil
     }
 
     public func pause() {
@@ -119,7 +129,7 @@ public final class HotKey: ObservableObject {
 
     public func resume() {
         pause()
-        guard let s = shortcut else { refused = false; return }
+        guard Self.all[id] != nil, let s = shortcut else { refused = false; return }
         let hk = EventHotKeyID(signature: 0x5450_4F41, id: id)
         refused = RegisterEventHotKey(UInt32(s.key), UInt32(s.modifiers), hk, GetApplicationEventTarget(), 0, &ref) != noErr
     }

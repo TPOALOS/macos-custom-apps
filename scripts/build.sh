@@ -8,6 +8,7 @@ swift build -c release
 app="$name.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+if [ -d Resources ]; then cp -R Resources/. "$app/Contents/Resources/"; fi
 cp "$(swift build -c release --show-bin-path)/$name" "$app/Contents/MacOS/$name"
 strip -S -x "$app/Contents/MacOS/$name"     # no debug information: it names folders of the build machine
 cp Info.plist "$app/Contents/Info.plist"

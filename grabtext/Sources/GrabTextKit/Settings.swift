@@ -3,8 +3,8 @@ import GrabTextCore
 import SwiftUI
 
 enum Prefs {
-    static let standard: [String: Any] = ["keepBreaks": true, "language": "auto", "fast": false, "message": true, "place": "bottom"]
-    private static var d: UserDefaults { .standard }
+    nonisolated(unsafe) static let standard: [String: Any] = ["keepBreaks": true, "language": "auto", "fast": false, "message": true, "place": "bottom"]
+    nonisolated(unsafe) static var d = Store(.standard, standard)
     static var keepBreaks: Bool { d.bool(forKey: "keepBreaks") }
     static var language: String? { d.string(forKey: "language").flatMap { $0 == "auto" || $0.isEmpty ? nil : $0 } }
     static var fast: Bool { d.bool(forKey: "fast") }

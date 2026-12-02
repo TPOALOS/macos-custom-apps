@@ -2,6 +2,8 @@
 
 Small macOS apps that the system does not come with. Plain Swift, no dependencies, one folder each.
 
+<img src="combo/docs/icon.png" width="28" align="absmiddle" alt=""> **[combo](combo)** · all of them in one app
+
 <img src="notchplay/docs/icon.png" width="28" align="absmiddle" alt=""> **[notchplay](notchplay)** · the playing song around the notch\
 <img src="speaktype/docs/icon.png" width="28" align="absmiddle" alt=""> **[speaktype](speaktype)** · dictate into any app, recognised on this Mac\
 <img src="clipshelf/docs/icon.png" width="28" align="absmiddle" alt=""> **[clipshelf](clipshelf)** · the last things you copied\

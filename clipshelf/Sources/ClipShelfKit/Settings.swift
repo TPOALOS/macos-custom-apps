@@ -3,8 +3,8 @@ import Common
 import SwiftUI
 
 enum Prefs {
-    static let standard: [String: Any] = ["capacity": 30, "width": 60, "pasteDirectly": false, "popUpAt": "pointer"]
-    private static var d: UserDefaults { .standard }
+    nonisolated(unsafe) static let standard: [String: Any] = ["capacity": 30, "width": 60, "pasteDirectly": false, "popUpAt": "pointer"]
+    nonisolated(unsafe) static var d = Store(.standard, standard)
     static var capacity: Int { Shelf.capacities.contains(d.integer(forKey: "capacity")) ? d.integer(forKey: "capacity") : 30 }
     static var width: Int { min(120, max(20, d.integer(forKey: "width"))) }
     static var pasteDirectly: Bool { d.bool(forKey: "pasteDirectly") }

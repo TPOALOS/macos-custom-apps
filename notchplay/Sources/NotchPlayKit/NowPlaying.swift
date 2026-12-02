@@ -1,4 +1,5 @@
 import AppKit
+import Common
 import NotchPlayCore
 
 /// Runs AppleScript in /usr/bin/osascript, one at a time, away from the main thread.
@@ -69,6 +70,7 @@ final class NowPlaying: ObservableObject {
     private var artworkFor: Track?
     private var asked: [Player: Int] = [:]
     private let scripts = ScriptRunner()
+    private let observers = Observers()
     private lazy var session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 10
@@ -77,15 +79,16 @@ final class NowPlaying: ObservableObject {
 
     func start() {
         for p in Player.allCases {
-            DistributedNotificationCenter.default().addObserver(forName: Notification.Name(p.notification), object: nil, queue: .main) { [weak self] n in
+            let token = DistributedNotificationCenter.default().addObserver(forName: Notification.Name(p.notification), object: nil, queue: .main) { [weak self] n in
                 let t = Parser.track(player: p, info: n.userInfo ?? [:], now: Date())
                 MainActor.assumeIsolated {
                     self?.asked[p, default: 0] += 1          // newer than any answer still on its way
                     self?.set(t, for: p)
                 }
             }
+            observers.add(token, in: DistributedNotificationCenter.default())
         }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+        let token = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             let id = (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
             MainActor.assumeIsolated {
                 guard let p = Player.allCases.first(where: { $0.bundleID == id }) else { return }
@@ -93,7 +96,13 @@ final class NowPlaying: ObservableObject {
                 self?.set(nil, for: p)
             }
         }
+        observers.add(token, in: NSWorkspace.shared.notificationCenter)
         Prefs.players.forEach(refresh)
+    }
+
+    func stop() {
+        observers.removeAll()
+        session.invalidateAndCancel()
     }
 
     /// The players in the settings have changed.

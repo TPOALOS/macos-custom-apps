@@ -15,6 +15,12 @@ public final class SettingsWindow: NSObject, NSWindowDelegate {
         make = { AnyView(SettingsForm { content() }) }
     }
 
+    /// For a view that has its own layout and size.
+    public init(_ title: String, view: @escaping () -> AnyView) {
+        self.title = title
+        make = view
+    }
+
     public func show() {
         if window == nil {
             let host = NSHostingController(rootView: make())
@@ -109,8 +115,11 @@ public struct ShortcutRow: View {
 public struct LoginRow: View {
     @State private var on = SMAppService.mainApp.status == .enabled
     @State private var problem: String?
+    @Environment(\.embedded) private var embedded
     public init() {}
-    public var body: some View {
+    public var body: some View { if !embedded { toggle } }
+
+    private var toggle: some View {
         Toggle(isOn: Binding(get: { on }, set: { change($0) })) {
             Text("Open at login")
             if let problem { Text(problem) }
@@ -159,15 +168,15 @@ public enum Agent {
         return i
     }
 
-    /// Settings and Quit, at the end of each menu.
-    public static func addFooter(to menu: NSMenu, name: String, target: AnyObject, settings: Selector) {
-        menu.addItem(.separator())
-        menu.addItem(item("Settings \u{2026}", target, settings, key: ","))
-        menu.addItem(item("Quit \(name)", NSApp, #selector(NSApplication.terminate(_:)), key: "q"))
-    }
+    static var showSettings: () -> Void = {}
+    private final class Target: NSObject { @MainActor @objc func show() { Agent.showSettings() } }
+    private static let target = Target()
 
-    /// Calls back after a setting has changed.
-    public static func onSettingsChange(_ action: @escaping @MainActor () -> Void) {
-        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { action() } }
+    /// Settings and Quit, at the end of each menu.
+    public static func addFooter(to menu: NSMenu, name: String, settings: (() -> Void)? = nil) {
+        if let settings { showSettings = settings }
+        menu.addItem(.separator())
+        menu.addItem(item("Settings \u{2026}", target, #selector(Target.show), key: ","))
+        menu.addItem(item("Quit \(name)", NSApp, #selector(NSApplication.terminate(_:)), key: "q"))
     }
 }

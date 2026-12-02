@@ -3,8 +3,8 @@ import SpeakTypeCore
 import SwiftUI
 
 enum Prefs {
-    static let standard: [String: Any] = ["mode": "toggle", "type": true, "space": false, "lowercase": false, "punctuation": true, "panel": true, "place": "bottom", "minutes": 5]
-    private static var d: UserDefaults { .standard }
+    nonisolated(unsafe) static let standard: [String: Any] = ["mode": "toggle", "type": true, "space": false, "lowercase": false, "punctuation": true, "panel": true, "place": "bottom", "minutes": 5]
+    nonisolated(unsafe) static var d = Store(.standard, standard)
     static var hold: Bool { d.string(forKey: "mode") == "hold" }
     static var type: Bool { d.bool(forKey: "type") }
     static var space: Bool { d.bool(forKey: "space") }

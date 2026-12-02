@@ -4,10 +4,12 @@ import PackageDescription
 let package = Package(
     name: "SpeakType",
     platforms: [.macOS(.v14)],
+    products: [.library(name: "SpeakTypeKit", targets: ["SpeakTypeKit"])],
     dependencies: [.package(path: "../common")],
     targets: [
         .target(name: "SpeakTypeCore"),
-        .executableTarget(name: "SpeakType", dependencies: ["SpeakTypeCore", .product(name: "Common", package: "common")]),
+        .target(name: "SpeakTypeKit", dependencies: ["SpeakTypeCore", .product(name: "Common", package: "common")]),
+        .executableTarget(name: "SpeakType", dependencies: ["SpeakTypeKit", .product(name: "Common", package: "common")]),
         .testTarget(name: "SpeakTypeCoreTests", dependencies: ["SpeakTypeCore"]),
     ]
 )

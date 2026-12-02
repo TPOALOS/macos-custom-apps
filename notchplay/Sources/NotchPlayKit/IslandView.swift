@@ -124,13 +124,21 @@ struct Cover: View {
 struct IslandView: View {
     @ObservedObject var now: NowPlaying
     @ObservedObject var state: IslandState
-    @AppStorage("bars") private var bars = true
-    @AppStorage("cover") private var cover = true
-    @AppStorage("title") private var title = true
-    @AppStorage("tint") private var tint = "cover"
+    @AppStorage private var bars: Bool
+    @AppStorage private var cover: Bool
+    @AppStorage private var title: Bool
+    @AppStorage private var tint: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Kept while the island goes away, so that it does not go away empty.
     @State private var last: Track?
+
+    init(now: NowPlaying, state: IslandState, store: UserDefaults) {
+        (self.now, self.state) = (now, state)
+        _bars = AppStorage(wrappedValue: true, "bars", store: store)
+        _cover = AppStorage(wrappedValue: true, "cover", store: store)
+        _title = AppStorage(wrappedValue: true, "title", store: store)
+        _tint = AppStorage(wrappedValue: "cover", "tint", store: store)
+    }
 
     private var l: IslandLayout { state.layout }
     private var accent: Color {
