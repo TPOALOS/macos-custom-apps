@@ -2,9 +2,9 @@
 
 Small macOS apps that the system does not come with. Plain Swift, no dependencies, one folder each.
 
-<img src="notchplay/docs/icon.png" width="28" align="center" alt=""> **[notchplay](notchplay)** · the playing song around the notch\
-<img src="speaktype/docs/icon.png" width="28" align="center" alt=""> **[speaktype](speaktype)** · dictate into any app, recognised on this Mac\
-<img src="clipshelf/docs/icon.png" width="28" align="center" alt=""> **[clipshelf](clipshelf)** · the last things you copied\
-<img src="stayup/docs/icon.png" width="28" align="center" alt=""> **[stayup](stayup)** · keep the Mac awake for a while
+<img src="notchplay/docs/icon.png" width="28" align="absmiddle" alt=""> **[notchplay](notchplay)** · the playing song around the notch\
+<img src="speaktype/docs/icon.png" width="28" align="absmiddle" alt=""> **[speaktype](speaktype)** · dictate into any app, recognised on this Mac\
+<img src="clipshelf/docs/icon.png" width="28" align="absmiddle" alt=""> **[clipshelf](clipshelf)** · the last things you copied\
+<img src="stayup/docs/icon.png" width="28" align="absmiddle" alt=""> **[stayup](stayup)** · keep the Mac awake for a while
 
 Needs macOS 14. The apps are not notarised by Apple: open one once, then choose **Open Anyway** in System Settings, Privacy & Security.
