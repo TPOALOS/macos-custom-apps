@@ -1,12 +1,12 @@
 import Foundation
 
-/// Which apps are on. All of them, until one is turned off.
+/// Which apps are on.
 public struct Choice {
     private let defaults: UserDefaults
     public init(_ defaults: UserDefaults) { self.defaults = defaults }
 
     private func key(_ id: String) -> String { "on.\(id)" }
-    public func isOn(_ id: String) -> Bool { defaults.object(forKey: key(id)) == nil || defaults.bool(forKey: key(id)) }
+    public func isOn(_ id: String, standard: Bool = true) -> Bool { defaults.object(forKey: key(id)) == nil ? standard : defaults.bool(forKey: key(id)) }
     public func set(_ on: Bool, _ id: String) { defaults.set(on, forKey: key(id)) }
 
     /// True once.

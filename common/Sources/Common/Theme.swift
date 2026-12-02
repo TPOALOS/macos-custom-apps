@@ -12,7 +12,7 @@ public enum Theme {
     public static let accents = [Accent(id: "graphite", name: "Graphite", light: 0x4A4D52, dark: 0xB9BDC4), Accent(id: "slate", name: "Slate", light: 0x4C6A8C, dark: 0x8FB0D4),
                                  Accent(id: "sage", name: "Sage", light: 0x54795F, dark: 0x9CC4A7), Accent(id: "clay", name: "Clay", light: 0xA0614A, dark: 0xDCA38D),
                                  Accent(id: "plum", name: "Plum", light: 0x74567F, dark: 0xBFA0CB)]
-    static let changed = Notification.Name("TPOALOS.theme")
+    public static let changed = Notification.Name("TPOALOS.theme")
 
     static func accent(_ id: String?) -> Accent { accents.first { $0.id == id } ?? accents[0] }
     static var chosen: Accent { accent(UserDefaults.standard.string(forKey: "theme.accent")) }
@@ -24,6 +24,12 @@ public enum Theme {
     /// A little warmer than the grey of the system.
     static let background = NSColor(name: nil) { a in
         a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 0.118, green: 0.118, blue: 0.122, alpha: 1) : NSColor(srgbRed: 0.965, green: 0.963, blue: 0.957, alpha: 1)
+    }
+
+    /// For a window without SwiftUI.
+    @MainActor public static func paint(_ w: NSWindow) {
+        w.backgroundColor = background
+        apply(to: w)
     }
 
     @MainActor static func apply(to w: NSWindow) {

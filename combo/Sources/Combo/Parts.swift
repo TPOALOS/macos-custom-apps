@@ -16,6 +16,8 @@ struct Part: Identifiable {
     let name: String
     let summary: String
     let symbol: String
+    /// On until it is turned off.
+    var standard = true
     let make: @MainActor (UserDefaults) -> Feature
 
     @MainActor var icon: NSImage? { Part.icon(id) }
@@ -36,6 +38,9 @@ struct Part: Identifiable {
         Part(id: "huepick", name: "HuePick", summary: "Pick a colour and its contrast", symbol: "eyedropper") { HuePickFeature(store: $0, embedded: true) },
         Part(id: "netmeter", name: "NetMeter", summary: "The network speed in the menu bar", symbol: "arrow.up.arrow.down") { NetMeterFeature(store: $0, embedded: true) },
         Part(id: "finetune", name: "FineTune", summary: "Settings of macOS that are hard to find", symbol: "slider.horizontal.3") { FineTuneFeature(store: $0, embedded: true) },
+        Part(id: "snapside", name: "SnapSide", summary: "Put windows in their place", symbol: "rectangle.split.2x1") { SnapSideFeature(store: $0) },
+        Part(id: "jotpad", name: "JotPad", summary: "A note that is always at hand", symbol: "note.text") { JotPadFeature(store: $0) },
+        Part(id: "breaktime", name: "BreakTime", summary: "Reminds of breaks, without a sound", symbol: "eyes", standard: false) { BreakTimeFeature(store: $0) },
     ]
 }
 
@@ -46,7 +51,7 @@ final class Parts: ObservableObject {
     var onAwake: ((Bool) -> Void)?
     private let choice = Choice(.standard)
 
-    func startAll() { for p in Part.all where choice.isOn(p.id) { start(p) } }
+    func startAll() { for p in Part.all where choice.isOn(p.id, standard: p.standard) { start(p) } }
 
     func stopAll() {
         running.values.forEach { $0.stop() }
