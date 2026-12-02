@@ -81,6 +81,50 @@ let icons: [(String, Draw)] = [
             c.restoreGState()
         }
     }),
+    // lines of text in a viewfinder, one of them caught
+    ("grabtext", { c in
+        base(c, top: 0x4A2A4C, bottom: 0x1C0F1E)
+        c.setStrokeColor(white); c.setLineWidth(46); c.setLineCap(.round); c.setLineJoin(.round)
+        for (x, y) in [(-1, -1), (-1, 1), (1, -1), (1, 1)] as [(CGFloat, CGFloat)] {
+            c.move(to: CGPoint(x: 512 + x * 150, y: 512 + y * 250))
+            c.addArc(tangent1End: CGPoint(x: 512 + x * 250, y: 512 + y * 250), tangent2End: CGPoint(x: 512 + x * 250, y: 512 + y * 150), radius: 64)
+            c.addLine(to: CGPoint(x: 512 + x * 250, y: 512 + y * 150))
+        }
+        c.strokePath()
+        round(c, CGRect(x: 362, y: 588, width: 300, height: 44), 22, rgb(0xF7F6F2, 0.45))
+        round(c, CGRect(x: 362, y: 490, width: 300, height: 44), 22, rgb(0xFF8FB8))
+        round(c, CGRect(x: 362, y: 392, width: 190, height: 44), 22, rgb(0xF7F6F2, 0.45))
+    }),
+    // a drop, half of it in colour
+    ("huepick", { c in
+        base(c, top: 0x2F3038, bottom: 0x121317)
+        let drop = CGMutablePath()
+        drop.move(to: CGPoint(x: 512, y: 800))
+        drop.addCurve(to: CGPoint(x: 712, y: 428), control1: CGPoint(x: 580, y: 690), control2: CGPoint(x: 712, y: 560))
+        drop.addArc(center: CGPoint(x: 512, y: 428), radius: 200, startAngle: 0, endAngle: .pi, clockwise: true)
+        drop.addCurve(to: CGPoint(x: 512, y: 800), control1: CGPoint(x: 312, y: 560), control2: CGPoint(x: 444, y: 690))
+        drop.closeSubpath()
+        c.saveGState()
+        c.addPath(drop); c.clip()
+        c.setFillColor(white); c.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024))
+        for (i, hex) in [0xFF6B5E, 0xFFC65C, 0x5FE0BE, 0x5B8CFF].enumerated() {
+            c.setFillColor(rgb(hex)); c.fill(CGRect(x: 512, y: 660 - CGFloat(i) * 144, width: 300, height: i == 0 ? 300 : 145))
+        }
+        c.restoreGState()
+    }),
+    // down and up
+    ("netmeter", { c in
+        base(c, top: 0x1D3F63, bottom: 0x0A1726)
+        func arrow(_ x: CGFloat, _ tip: CGFloat, _ tail: CGFloat, _ color: CGColor) {
+            let d: CGFloat = tip < tail ? 110 : -110
+            c.setStrokeColor(color); c.setLineWidth(60); c.setLineCap(.round); c.setLineJoin(.round)
+            c.move(to: CGPoint(x: x, y: tail)); c.addLine(to: CGPoint(x: x, y: tip))
+            c.move(to: CGPoint(x: x - 110, y: tip + d)); c.addLine(to: CGPoint(x: x, y: tip)); c.addLine(to: CGPoint(x: x + 110, y: tip + d))
+            c.strokePath()
+        }
+        arrow(376, 300, 724, rgb(0x59D0FF))
+        arrow(648, 724, 300, white)
+    }),
 ]
 
 func png(_ draw: Draw, _ size: Int) -> Data {
