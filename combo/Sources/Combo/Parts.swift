@@ -40,6 +40,9 @@ struct Part: Identifiable {
         Part(id: "finetune", name: "FineTune", summary: "Settings of macOS that are hard to find", symbol: "slider.horizontal.3") { FineTuneFeature(store: $0, embedded: true) },
         Part(id: "snapside", name: "SnapSide", summary: "Put windows in their place", symbol: "rectangle.split.2x1") { SnapSideFeature(store: $0) },
         Part(id: "jotpad", name: "JotPad", summary: "A note that is always at hand", symbol: "note.text") { JotPadFeature(store: $0) },
+        Part(id: "studypal", name: "StudyPal", summary: "A small friend that keeps time while you study", symbol: "face.smiling") { StudyPalFeature(store: $0) },
+        Part(id: "mathpad", name: "MathPad", summary: "A calculator for maths and physics", symbol: "function") { MathPadFeature(store: $0) },
+        Part(id: "cardbox", name: "CardBox", summary: "Cards to learn, again and again", symbol: "rectangle.on.rectangle") { CardBoxFeature(store: $0) },
         Part(id: "breaktime", name: "BreakTime", summary: "Reminds of breaks, without a sound", symbol: "eyes", standard: false) { BreakTimeFeature(store: $0) },
     ]
 }

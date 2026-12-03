@@ -4,12 +4,6 @@ import ComboCore
 import Common
 import SwiftUI
 
-final class JotPanel: NSPanel {
-    var onEscape: (() -> Void)?
-    override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { onEscape?() }
-}
-
 /// One note that is always at hand.
 @MainActor
 final class JotPadFeature: NSObject, Feature, NSTextViewDelegate, NSWindowDelegate {
@@ -18,7 +12,7 @@ final class JotPadFeature: NSObject, Feature, NSTextViewDelegate, NSWindowDelega
     private let store: Store
     private let observers = Observers()
     private var hotKey: HotKey!
-    private var panel: JotPanel?
+    private var panel: FloatPanel?
     private var view: NSTextView?
     private var saving: DispatchWorkItem?
 
@@ -68,23 +62,12 @@ final class JotPadFeature: NSObject, Feature, NSTextViewDelegate, NSWindowDelega
 
     private func show() {
         let p = panel ?? make()
-        if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(p.frame) }) { p.center() }     // its screen is gone
-        p.makeKeyAndOrderFront(nil)
+        p.showOnScreen()
         p.makeFirstResponder(view)
     }
 
-    private func make() -> JotPanel {
-        // it takes the keyboard without bringing Combo to the front: closing it leaves everything as it was
-        let p = JotPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 300), styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.title = "JotPad"
-        p.titleVisibility = .hidden
-        p.titlebarAppearsTransparent = true
-        p.isMovableByWindowBackground = true
-        p.isReleasedWhenClosed = false
-        p.hidesOnDeactivate = false
-        p.becomesKeyOnlyIfNeeded = false
-        p.minSize = NSSize(width: 240, height: 160)
-        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    private func make() -> FloatPanel {
+        let p = FloatPanel.make("JotPad", size: NSSize(width: 380, height: 300), min: NSSize(width: 240, height: 160))
         p.delegate = self
         p.onEscape = { [weak self] in self?.hide() }
         let scroll = NSTextView.scrollableTextView()
@@ -105,9 +88,6 @@ final class JotPadFeature: NSObject, Feature, NSTextViewDelegate, NSWindowDelega
         p.contentView = box
         NSLayoutConstraint.activate([scroll.topAnchor.constraint(equalTo: box.topAnchor, constant: 28), scroll.bottomAnchor.constraint(equalTo: box.bottomAnchor),
                                      scroll.leadingAnchor.constraint(equalTo: box.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: box.trailingAnchor)])
-        p.center()
-        p.setFrameAutosaveName("JotPad")
-        Theme.paint(p)
         observers.add(Theme.changed) { [weak p] in if let p { Theme.paint(p) } }
         (panel, view) = (p, t)
         style()

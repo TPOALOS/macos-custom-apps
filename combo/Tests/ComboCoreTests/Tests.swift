@@ -116,3 +116,128 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
         #expect(c.isOn("a", standard: false))
     }
 }
+
+// MARK: MathPad
+
+private func calc(_ s: String, degrees: Bool = true) throws -> Double {
+    var c = Calc(degrees: degrees)
+    return try c.run(s).value
+}
+
+private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(1, abs(b)) }
+
+@Test func arithmetic() throws {
+    #expect(try calc("1 + 2 * 3") == 7 && calc("(1 + 2) * 3") == 9 && calc("2^3^2") == 512 && calc("-2^2") == -4 && calc("2^-1") == 0.5)
+    #expect(try calc("10 / 4") == 2.5 && calc("3,5 + 1") == 4.5 && calc("2 × 3 ÷ 4") == 1.5 && calc("5!") == 120 && calc("50%") == 0.5 && calc("--3") == 3)
+}
+
+@Test func implicitProducts() throws {
+    #expect(try near(calc("2pi"), 2 * .pi) && calc("3(4 + 1)") == 15 && calc("(1+1)(2+2)") == 8 && calc("2 sqrt(9)") == 6 && calc("2e") == 2 * M_E)
+}
+
+@Test func scientificNumbers() throws {
+    #expect(try calc("6.02e23") == 6.02e23 && calc("1e-9") == 1e-9 && calc("1E3 + 1") == 1001)
+}
+
+@Test func anglesAndFunctions() throws {
+    #expect(try calc("sin(30)") == 0.5 || near(calc("sin(30)"), 0.5))
+    #expect(try calc("sin 180") == 0 && calc("cos(90)") == 0 && calc("tan 45") == 1 || near(calc("tan 45"), 1))
+    #expect(try near(calc("sin(pi/2)", degrees: false), 1) && calc("sin(pi)", degrees: false) == 0)
+    #expect(try near(calc("sin(90°)", degrees: false), 1) && calc("sin(90°)") == 1)
+    #expect(try near(calc("asin(0.5)"), 30) && calc("sqrt 16") == 4 && calc("√16") == 4 && calc("log 1000") == 3 && near(calc("ln e"), 1) && calc("log2 8") == 3)
+    #expect(throws: CalcError.self) { try calc("tan 90") }
+}
+
+@Test func constantsAndNames() throws {
+    #expect(try calc("c") == 299_792_458 && calc("qe") == 1.602_176_634e-19 && near(calc("hbar"), 1.054_571_817e-34))
+    var c = Calc()
+    _ = try c.run("m = 2")
+    _ = try c.run("v = 3")
+    #expect(try c.run("0.5 m v^2").value == 9 && c.run("ans * 2").value == 18)
+    #expect(throws: CalcError.reserved("pi")) { try c.run("pi = 3") }
+    #expect(throws: CalcError.reserved("g")) { try c.run("g = 10") }
+}
+
+@Test func mistakesAreNamed() {
+    #expect(throws: CalcError.empty) { try calc("  ") }
+    #expect(throws: CalcError.parenthesis) { try calc("(1 + 2") }
+    #expect(throws: CalcError.unknown("foo")) { try calc("foo + 1") }
+    #expect(throws: CalcError.unexpected(")")) { try calc("1 + 2)") }
+    #expect(throws: CalcError.unexpected("$")) { try calc("2 $ 3") }
+    for bad in ["1/0", "sqrt(-1)", "ln 0", "asin 2", "(-8)^(1/3)", "171!", "2.5!", "10^400"] { #expect(throws: CalcError.self, "\(bad)") { try calc(bad) } }
+}
+
+@Test func resultsAsText() {
+    #expect(Calc.text(0.5) == "0.5" && Calc.text(1234.5678) == "1234.5678" && Calc.text(-2) == "-2" && Calc.text(0) == "0")
+    #expect(Calc.text(6.02214076e23) == "6.02214076e23" && Calc.text(1.602176634e-19) == "1.602176634e-19" && Calc.text(1e12) == "1e12")
+    #expect(Calc.text(0.1 + 0.2) == "0.3" && Calc.text(1.0 / 3, digits: 4) == "0.3333" && Calc.text(123_456_789_012) == "123456789012")
+    #expect(Calc.pretty(6.02214076e23) == "6.02214076 × 10²³" && Calc.pretty(1e-9) == "1 × 10⁻⁹" && Calc.pretty(42) == "42")
+}
+
+// MARK: CardBox
+
+@Test func cardsComeBackLater() {
+    var d = Deck()
+    #expect(d.add(front: " F = ? ", back: "m a", subject: "Physics", now: t0) && !d.add(front: "", back: "x", now: t0))
+    let id = d.cards[0].id
+    #expect(d.due(now: t0).count == 1 && d.cards[0].front == "F = ?")
+    d.answer(id, knew: true, now: t0)
+    #expect(d.cards[0].box == 2 && d.due(now: t0).isEmpty && d.due(now: t0.addingTimeInterval(86400)).count == 1)
+    d.answer(id, knew: true, now: t0)
+    d.answer(id, knew: true, now: t0)
+    d.answer(id, knew: true, now: t0)
+    d.answer(id, knew: true, now: t0)
+    #expect(d.cards[0].box == 5 && d.cards[0].due == t0.addingTimeInterval(16 * 86400))
+    d.answer(id, knew: false, now: t0)
+    #expect(d.cards[0].box == 1 && d.due(now: t0).count == 1)
+}
+
+@Test func subjectsAndOrder() {
+    var d = Deck()
+    d.add(front: "a", back: "1", subject: "Maths", now: t0.addingTimeInterval(5))
+    d.add(front: "b", back: "2", subject: "Physics", now: t0)
+    d.add(front: "c", back: "3", now: t0)
+    #expect(d.subjects == ["Maths", "Physics"] && d.due(now: t0.addingTimeInterval(9)).map(\.front) == ["b", "c", "a"] && d.due(now: t0.addingTimeInterval(9), subject: "Maths").map(\.front) == ["a"])
+    d.remove(d.cards[0].id)
+    #expect(d.cards.count == 2)
+}
+
+@Test func cardsFromLines() {
+    let l = Deck.lines("sin 30\t0.5\nF | m a\n v = ? ; s / t \nno separator\n | empty\na;b;c")
+    #expect(l.map(\.front) == ["sin 30", "F", "v = ?"] && l.map(\.back) == ["0.5", "m a", "s / t"])
+}
+
+// MARK: StudyPal
+
+@Test func roundsOfFocus() {
+    var f = Focus(focus: 25, short: 5, long: 15, longAfter: 2, now: t0)
+    f.start(now: t0)
+    #expect(f.left(now: t0.addingTimeInterval(60)) == 1440 && f.tick(now: t0.addingTimeInterval(60), continuing: false) == nil)
+    #expect(f.tick(now: t0.addingTimeInterval(1500), continuing: false) == .focus && f.state == .waiting(.short) && f.done == 1)
+    f.start(.short, now: t0)
+    #expect(f.skip(now: t0) == .short && f.state == .waiting(.focus))
+    f.start(now: t0)
+    #expect(f.following == .long && f.tick(now: t0.addingTimeInterval(1500), continuing: true) == .focus && f.done == 2)
+    if case .running(let k, _) = f.state { #expect(k == .long) } else { Issue.record("the long break should run") }
+}
+
+@Test func pauseKeepsTheTime() {
+    var f = Focus(now: t0)
+    f.start(now: t0)
+    f.pause(now: t0.addingTimeInterval(100))
+    #expect(f.left(now: t0.addingTimeInterval(9999)) == 1400 && f.tick(now: t0.addingTimeInterval(9999), continuing: false) == nil)
+    f.resume(now: t0.addingTimeInterval(10_000))
+    #expect(f.left(now: t0.addingTimeInterval(10_000)) == 1400 && abs(f.progress(now: t0.addingTimeInterval(10_000)) - 100.0 / 1500) < 1e-9)
+    f.stop()
+    #expect(f.state == .idle && f.left(now: t0) == nil && Focus.clock(1500) == "25:00" && Focus.clock(59.2) == "1:00")
+}
+
+@Test func aNewDayCountsFromZero() {
+    var f = Focus(now: t0)
+    f.restore(done: 3, day: Focus.day(t0), now: t0)
+    #expect(f.done == 3)
+    _ = f.tick(now: t0.addingTimeInterval(2 * 86400), continuing: false)
+    #expect(f.done == 0)
+    f.restore(done: 7, day: "1999-1-1", now: t0)
+    #expect(f.done == 0)
+}

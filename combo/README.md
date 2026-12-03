@@ -2,7 +2,7 @@
 
 # Combo
 
-All the apps of this repository in one, and three more: one icon in the menu bar, one window for the settings. Each app can be turned on and off.
+All the apps of this repository in one, and six more: one icon in the menu bar, one window for the settings. Each app can be turned on and off.
 
 | | | |
 |---|---|---|
@@ -17,6 +17,9 @@ All the apps of this repository in one, and three more: one icon in the menu bar
 | | SnapSide | put windows in their place, ⌃⌥ with the arrows and more |
 | | JotPad | a note that is always at hand, ⌃⌥N |
 | | BreakTime | reminds of breaks, without a sound; off until you turn it on |
+| | StudyPal | Pip, a small friend on the screen that keeps time while you study, ⌃⌥P |
+| | MathPad | a calculator for maths and physics, with the constants of physics, ⌃⌥M |
+| | CardBox | cards to learn, which come back after 1, 3, 7 and 16 days, ⌃⌥F |
 
 ```bash
 scripts/build.sh combo && open combo/Combo.app        # from the top folder
@@ -27,7 +30,8 @@ The look, the colour and the icon in the menu bar can be changed. The icon is fi
 Quit the single apps before you use Combo, or both will answer to the same shortcuts. Combo keeps its own settings, and asks for a permission
 when the app that needs it is used. What each app may see and do is in its own README.
 
-The last three are only in Combo. SnapSide needs the Accessibility permission to move the windows of other apps. JotPad keeps its note in
-the settings of Combo, on this Mac and not encrypted. BreakTime looks only at how long nothing was pressed or moved. None of them uses the network.
+The last six are only in Combo. SnapSide needs the Accessibility permission to move the windows of other apps. JotPad keeps its note in
+the settings of Combo, on this Mac and not encrypted. BreakTime looks only at how long nothing was pressed or moved.
+MathPad and CardBox keep their history and cards in the settings of Combo, on this Mac. StudyPal counts the rounds of the day and makes no sound. None of them uses the network.
 
 MIT licensed.
