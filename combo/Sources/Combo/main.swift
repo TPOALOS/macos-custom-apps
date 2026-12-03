@@ -53,7 +53,25 @@ func comb(filled: Bool) -> NSImage {
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let parts = Parts()
     private var item: NSStatusItem!
-    private var submenus: [NSMenu: String] = [:]
+    enum Place: Equatable { case group(Category), part(String) }
+    private var submenus: [NSMenu: Place] = [:]
+
+    private func item(_ q: Quick) -> NSMenuItem {
+        let i = ActionItem(q.title, symbol: q.symbol, action: q.action)
+        q.shortcut?.show(in: i)
+        i.state = q.on ? .on : .off
+        return i
+    }
+
+    private func sub(_ title: String, _ symbol: String, _ place: Place) -> NSMenuItem {
+        let i = Agent.item(title, nil, nil)
+        i.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        let m = NSMenu()
+        m.delegate = self
+        submenus[m] = place
+        i.submenu = m
+        return i
+    }
     private var awake = false
     private var shown = MenuIcon.comb
     private let observers = Observers()
@@ -89,33 +107,29 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.image = i
     }
 
+    /// The menu is short: one line for each kind of app. All the rest is in the settings.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        if let id = submenus[menu] {
+        switch submenus[menu] {
+        case .part(let id)?:
             parts.running[id]?.fill(menu)
             return
+        case .group(let g)?:
+            let running = Part.of(g).filter { parts.running[$0.id] != nil }
+            for q in running.flatMap({ parts.running[$0.id]?.quick ?? [] }) { menu.addItem(item(q)) }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            for p in running { menu.addItem(sub(p.name, p.symbol, .part(p.id))) }
+            return
+        case nil: break
         }
         submenus = [:]
-        let running = Part.all.filter { parts.running[$0.id] != nil }
-        if UserDefaults.standard.object(forKey: "quick") as? Bool ?? true {
-            for q in running.flatMap({ parts.running[$0.id]?.quick ?? [] }) {
-                let i = ActionItem(q.title, symbol: q.symbol, action: q.action)
-                q.shortcut?.show(in: i)
-                i.state = q.on ? .on : .off
-                menu.addItem(i)
-            }
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
+        if UserDefaults.standard.bool(forKey: "menuQuick") {
+            let quick = Part.all.compactMap { parts.running[$0.id] }.flatMap(\.quick)
+            quick.forEach { menu.addItem(item($0)) }
+            if !quick.isEmpty { menu.addItem(.separator()) }
         }
-        for p in running {
-            let i = Agent.item(p.name, nil, nil)
-            i.image = NSImage(systemSymbolName: p.symbol, accessibilityDescription: nil)
-            let sub = NSMenu()
-            sub.delegate = self
-            submenus[sub] = p.id
-            i.submenu = sub
-            menu.addItem(i)
-        }
-        if submenus.isEmpty { menu.addItem(Agent.item("All apps are off", nil, nil)) }
+        for g in Category.allCases where Part.of(g).contains(where: { parts.running[$0.id] != nil }) { menu.addItem(sub(g.title, g.symbol, .group(g))) }
+        if menu.items.isEmpty { menu.addItem(Agent.item("All apps are off", nil, nil)) }
         Agent.addFooter(to: menu, name: "Combo") { [weak self] in self?.window.show() }
     }
 }

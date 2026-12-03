@@ -4,18 +4,20 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var parts: Parts
     @State var page: String? = "general"
-    @AppStorage("quick") private var quick = true
+    @AppStorage("menuQuick") private var quick = false
     @AppStorage("menuIcon") private var menuIcon = "comb"
 
     var body: some View {
         HStack(spacing: 0) {
             List(selection: $page) {
                 Label("General", systemImage: "gearshape").tag("general")
-                Section("Apps") {
-                    ForEach(Part.all) { p in
-                        Label(p.name, systemImage: p.symbol)
-                            .opacity(parts.running[p.id] == nil ? 0.45 : 1)
-                            .tag(p.id)
+                ForEach(Category.allCases) { g in
+                    Section(g.title) {
+                        ForEach(Part.of(g)) { p in
+                            Label(p.name, systemImage: p.symbol)
+                                .opacity(parts.running[p.id] == nil ? 0.45 : 1)
+                                .tag(p.id)
+                        }
                     }
                 }
             }
@@ -60,7 +62,7 @@ struct SettingsView: View {
                     if let i = Part.icon("combo") { Image(nsImage: i).resizable().interpolation(.high).frame(width: 60, height: 60).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Combo").font(.title2.weight(.semibold))
-                        Text("Small apps in one").foregroundStyle(.secondary)
+                        Text("Small apps in one. Turn on what you need; each app has its page on the left.").foregroundStyle(.secondary)
                     }
                 }
                 LoginRow()
@@ -71,9 +73,12 @@ struct SettingsView: View {
                     ForEach(MenuIcon.allCases) { i in Image(nsImage: i.image(filled: false)).accessibilityLabel(i.rawValue).tag(i.rawValue) }
                 }
                 .pickerStyle(.segmented)
-                Toggle("Begin the menu with what is used most", isOn: $quick)
+                Toggle(isOn: $quick) {
+                    Text("Also list every shortcut at the top")
+                    Text("Otherwise the menu has one line for each kind of app")
+                }
             }
-            Section("Apps") { ForEach(Part.all) { row($0) } }
+            ForEach(Category.allCases) { g in Section(g.title) { ForEach(Part.of(g)) { row($0) } } }
         }
         .formStyle(.grouped)
     }
@@ -82,6 +87,7 @@ struct SettingsView: View {
         Form {
             Section {
                 row(p)
+                Text(p.how).foregroundStyle(.secondary)
                 if p.alone {
                     Label("\(p.name) is also running by itself. Quit one of the two.", systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
                 }

@@ -15,6 +15,14 @@ Small macOS apps that the system does not come with. Plain Swift, no dependencie
 
 The shortcuts and the rest can be changed in the settings of each app. [common](common) holds what they share.
 
-Needs macOS 14. The apps run with the hardened runtime and only the permissions they need, but they are not notarised by Apple, which needs a
-paid developer account: open one once, then choose **Open Anyway** in System Settings, Privacy & Security. Compare the SHA-256 of a download with
-the one in its release, or build it yourself. With an account, `SIGN_ID` and `NOTARY_PROFILE` make `scripts/build.sh` sign and notarise.
+Needs macOS 14. The apps run with the hardened runtime and only the permissions they need, but they are not notarised by Apple, which
+needs a paid developer account. So macOS warns about a downloaded DMG: open the app once, then choose **Open Anyway** in System Settings,
+Privacy & Security. Compare the SHA-256 of a download with the one in its release.
+
+Or build it on your own Mac, with the Xcode command line tools: an app that was never downloaded gets no warning.
+
+```bash
+scripts/install.sh            # Combo; or scripts/install.sh notchplay, and so on
+```
+
+With a developer account, `SIGN_ID` and `NOTARY_PROFILE` make `scripts/build.sh` sign and notarise.
