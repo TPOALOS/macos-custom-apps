@@ -15,11 +15,14 @@ public protocol Feature: AnyObject {
     var quick: [Quick] { get }
     /// Too many settings for a window that shows them all.
     var scrolls: Bool { get }
+    /// Its global shortcuts, with what they do.
+    var shortcuts: [(String, HotKey)] { get }
 }
 
 public extension Feature {
     var quick: [Quick] { [] }
     var scrolls: Bool { false }
+    var shortcuts: [(String, HotKey)] { [] }
 }
 
 public struct Quick {

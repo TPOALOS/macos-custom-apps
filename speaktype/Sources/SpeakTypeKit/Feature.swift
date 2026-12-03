@@ -157,6 +157,8 @@ public final class SpeakTypeFeature: NSObject, NSMenuDelegate, Feature {
         [Quick(phase == .idle ? "Dictate" : "Stop Dictating", symbol: "mic", shortcut: hotKey.shortcut) { [weak self] in self?.menuPress() }]
     }
 
+    public var shortcuts: [(String, HotKey)] { [("Dictate", hotKey)] }
+
     public func fill(_ menu: NSMenu) {
         let d = Agent.item(phase == .idle ? "Dictate" : "Stop", self, #selector(menuPress))
         hotKey.shortcut?.show(in: d)

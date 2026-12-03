@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 
 /// A key with modifiers, as Carbon counts them.
-public struct Shortcut: Codable, Equatable, Sendable {
+public struct Shortcut: Codable, Hashable, Sendable {
     public let key: Int
     public let modifiers: Int
     public init(key: Int, modifiers: Int) {

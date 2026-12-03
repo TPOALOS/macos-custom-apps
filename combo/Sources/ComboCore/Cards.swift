@@ -48,6 +48,22 @@ public struct Deck: Codable, Equatable, Sendable {
 
     public mutating func remove(_ id: UUID) { cards.removeAll { $0.id == id } }
 
+    /// A changed text keeps how well the card is known.
+    @discardableResult
+    public mutating func update(_ id: UUID, front: String, back: String, subject: String) -> Bool {
+        let f = front.trimmingCharacters(in: .whitespacesAndNewlines), b = back.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !f.isEmpty, !b.isEmpty, let i = cards.firstIndex(where: { $0.id == id }) else { return false }
+        cards[i].front = f
+        cards[i].back = b
+        cards[i].subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        return true
+    }
+
+    /// One card a line, as `lines` reads them back.
+    public func text(subject: String? = nil) -> String {
+        cards.filter { subject == nil || $0.subject == subject }.map { "\($0.front.replacingOccurrences(of: "\n", with: " ")) | \($0.back.replacingOccurrences(of: "\n", with: " "))" }.joined(separator: "\n")
+    }
+
     /// One card a line: front and back apart by a tab, " | " or " ; ".
     public static func lines(_ text: String) -> [(front: String, back: String)] {
         text.split(whereSeparator: \.isNewline).compactMap { line in

@@ -113,7 +113,8 @@ final class StudyPalFeature: NSObject, Feature {
 
     func start() {
         apply()
-        model.focus.restore(done: store.integer(forKey: "done"), day: store.string(forKey: "day") ?? "", now: Date())
+        let history = (store.defaults.dictionary(forKey: "history") as? [String: Int]) ?? [:]
+        model.focus.restore(done: store.integer(forKey: "done"), day: store.string(forKey: "day") ?? "", now: Date(), history: history)
         hotKey = HotKey(in: store.defaults, standard: Shortcut(key: kVK_ANSI_P, modifiers: controlKey | optionKey), press: { [weak self] in self?.startOrPause() })
         observers.settings { [weak self] in self?.apply() }
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
@@ -136,7 +137,7 @@ final class StudyPalFeature: NSObject, Feature {
         var n = Focus(focus: Double(store.integer(forKey: "focus")), short: Double(store.integer(forKey: "short")), long: Double(store.integer(forKey: "long")),
                       longAfter: store.integer(forKey: "longAfter"), now: Date())
         guard n.minutes != f.minutes || n.longAfter != f.longAfter else { return }
-        n.restore(done: f.done, day: f.day, now: Date())
+        n.restore(done: f.done, day: f.day, now: Date(), history: f.history)
         if case .running(let k, _) = f.state { n.start(k, now: Date()) }        // a changed length counts from now
         model.focus = n
     }
@@ -174,12 +175,28 @@ final class StudyPalFeature: NSObject, Feature {
                                          v.topAnchor.constraint(equalTo: box.topAnchor), v.bottomAnchor.constraint(equalTo: box.bottomAnchor)])
         }
         p.contentView = box
+        breathe(host)
         if !p.setFrameUsingName("StudyPal"), let f = NSScreen.main?.visibleFrame { p.setFrameOrigin(NSPoint(x: f.maxX - 210, y: f.minY + 20)) }
         p.setFrameAutosaveName("StudyPal")
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(p.frame) }), let f = NSScreen.main?.visibleFrame { p.setFrameOrigin(NSPoint(x: f.maxX - 210, y: f.minY + 20)) }
         p.orderFrontRegardless()
         panel = p
         say(["Hi! I\u{2019}m \(friendName).", "Ready when you are."].randomElement()!, for: 3)
+    }
+
+    /// A slow rise and fall, so that the friend seems alive. Core Animation does it, without work for the app.
+    private func breathe(_ v: NSView) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        v.wantsLayer = true
+        let a = CABasicAnimation(keyPath: "transform.translation.y")
+        a.fromValue = 0
+        a.toValue = 2.5
+        a.duration = 1.8
+        a.autoreverses = true
+        a.repeatCount = .infinity
+        a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        a.isRemovedOnCompletion = false
+        v.layer?.add(a, forKey: "breathe")
     }
 
     private func hide() {
@@ -221,6 +238,7 @@ final class StudyPalFeature: NSObject, Feature {
     private func save() {
         if store.integer(forKey: "done") != model.focus.done { store.set(model.focus.done, forKey: "done") }
         if store.string(forKey: "day") != model.focus.day { store.set(model.focus.day, forKey: "day") }
+        if (store.defaults.dictionary(forKey: "history") as? [String: Int]) ?? [:] != model.focus.history { store.set(model.focus.history, forKey: "history") }
     }
 
     private func finished(_ k: Focus.Kind) {
@@ -277,6 +295,8 @@ final class StudyPalFeature: NSObject, Feature {
         return [Quick(title, symbol: "timer", shortcut: hotKey.shortcut, on: { if case .running = model.focus.state { return true }; return false }()) { [weak self] in self?.startOrPause() }]
     }
 
+    var shortcuts: [(String, HotKey)] { [("Study timer, start and pause", hotKey)] }
+
     func fill(_ menu: NSMenu) {
         for q in quick {
             let i = ActionItem(q.title) { q.action() }
@@ -297,7 +317,7 @@ final class StudyPalFeature: NSObject, Feature {
         if panel?.isVisible != true { menu.addItem(ActionItem("Show \(friendName)") { [weak self] in self?.show() }) }
     }
 
-    var settings: AnyView { AnyView(StudyPalSettings(hotKey: hotKey, store: store.defaults).defaultAppStorage(store.defaults)) }
+    var settings: AnyView { AnyView(StudyPalSettings(hotKey: hotKey, store: store.defaults, week: model.focus.week(now: Date())).defaultAppStorage(store.defaults)) }
 }
 
 struct StudyPalSettings: View {
@@ -310,6 +330,7 @@ struct StudyPalSettings: View {
     @AppStorage("longAfter") private var longAfter = 4
     @AppStorage("continue") private var continuing = false
     let store: UserDefaults
+    var week: [(day: Date, rounds: Int)] = []
     @State private var more = false
     @State private var colourID = ""
 
@@ -343,6 +364,7 @@ struct StudyPalSettings: View {
                 Picker("After", selection: $longAfter) { ForEach([2, 3, 4, 5, 6], id: \.self) { Text("\($0) rounds").tag($0) } }
                 Toggle("Start the next round by itself", isOn: $continuing)
             }
+            if !week.isEmpty { Week(days: week) }
         } header: {
             Text("Study timer")
         } footer: {
@@ -399,5 +421,32 @@ struct Swatches: View {
                 .accessibilityAddTraits(c.id == chosen ? .isSelected : [])
             }
         }
+    }
+}
+
+/// Rounds of the last seven days, as small bars.
+struct Week: View {
+    let days: [(day: Date, rounds: Int)]
+
+    var body: some View {
+        let most = max(4, days.map(\.rounds).max() ?? 0), total = days.reduce(0) { $0 + $1.rounds }
+        VStack(alignment: .leading, spacing: 8) {
+            Text(total == 0 ? "No rounds yet this week" : total == 1 ? "1 round this week" : "\(total) rounds this week").font(.callout)
+            HStack(alignment: .bottom, spacing: 10) {
+                ForEach(Array(days.enumerated()), id: \.offset) { i, d in
+                    VStack(spacing: 4) {
+                        Text(d.rounds > 0 ? "\(d.rounds)" : " ").font(.caption2).foregroundStyle(.secondary)
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(i == days.count - 1 ? AnyShapeStyle(.tint) : AnyShapeStyle(.tint.opacity(0.45)))
+                            .frame(height: max(3, 46 * CGFloat(d.rounds) / CGFloat(most)))
+                        Text(d.day.formatted(.dateTime.weekday(.narrow))).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 80, alignment: .bottom)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(days.map { "\($0.day.formatted(.dateTime.weekday(.wide))): \($0.rounds)" }.joined(separator: ", "))
     }
 }

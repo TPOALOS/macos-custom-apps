@@ -25,7 +25,7 @@ All the apps of this repository in one, and six more: one icon in the menu bar, 
 scripts/build.sh combo && open combo/Combo.app        # from the top folder
 ```
 
-The menu has one line for each kind of app: Study, Typing and Text, Screen and Windows, This Mac. Everything else, and what each app does, is in the settings. The look, the colour and the icon in the menu bar can be changed. The icon is filled while the Mac is kept awake. NetMeter keeps its own place in the menu bar.
+The menu has one line for each kind of app: Study, Typing and Text, Screen and Windows, This Mac. Everything else, and what each app does, is in the settings. The settings can be searched, and one page lists every shortcut and shows two that are the same. The look, the colour and the icon in the menu bar can be changed. The icon is filled while the Mac is kept awake. NetMeter keeps its own place in the menu bar.
 
 Quit the single apps before you use Combo, or both will answer to the same shortcuts. Combo keeps its own settings, and asks for a permission
 when the app that needs it is used. What each app may see and do is in its own README.

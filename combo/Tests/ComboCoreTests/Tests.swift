@@ -241,3 +241,26 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
     f.restore(done: 7, day: "1999-1-1", now: t0)
     #expect(f.done == 0)
 }
+
+@Test func aWeekOfRounds() {
+    var f = Focus(focus: 25, now: t0)
+    f.start(now: t0)
+    _ = f.tick(now: t0.addingTimeInterval(1500), continuing: false)
+    let w = f.week(now: t0.addingTimeInterval(1500))
+    #expect(w.count == 7 && w.last?.rounds == 1 && w.dropLast().allSatisfy { $0.rounds == 0 })
+    var g = Focus(now: t0)
+    g.restore(done: 0, day: "", now: t0, history: [Focus.day(t0.addingTimeInterval(-86400)): 3, "x": 0])
+    #expect(g.week(now: t0)[5].rounds == 3 && g.history.count == 1)
+}
+
+@Test func editingAndCopyingCards() {
+    var d = Deck()
+    d.add(front: "F", back: "m a", subject: "Physics", now: t0)
+    let id = d.cards[0].id
+    d.answer(id, knew: true, now: t0)
+    #expect(d.update(id, front: " Newton 2 ", back: "F = m a", subject: "Physics") && d.cards[0].front == "Newton 2" && d.cards[0].box == 2)
+    #expect(!d.update(id, front: "", back: "x", subject: "") && !d.update(UUID(), front: "a", back: "b", subject: ""))
+    d.add(front: "two\nlines", back: "b", now: t0)
+    let text = d.text()
+    #expect(text == "Newton 2 | F = m a\ntwo lines | b" && Deck.lines(text).count == 2 && d.text(subject: "Physics") == "Newton 2 | F = m a")
+}

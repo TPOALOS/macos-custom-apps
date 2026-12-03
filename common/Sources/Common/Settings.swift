@@ -63,9 +63,13 @@ public struct ShortcutRow: View {
     @State private var monitor: Any?
     @State private var note: String?
 
-    public init(_ title: String, _ hotKey: HotKey) {
+    private let clash: String?
+
+    /// `clash`: another shortcut of these apps that is the same.
+    public init(_ title: String, _ hotKey: HotKey, clash: String? = nil) {
         self.title = title
         self.hotKey = hotKey
+        self.clash = clash
     }
 
     public var body: some View {
@@ -83,7 +87,7 @@ public struct ShortcutRow: View {
             }
         } label: {
             Text(title)
-            if let n = note ?? (hotKey.refused ? "Used by another app" : recording ? "Escape cancels, Delete removes it" : nil) { Text(n) }
+            if let n = note ?? clash.map({ "Also the shortcut of \($0)" }) ?? (hotKey.refused ? "Used by another app" : recording ? "Escape cancels, Delete removes it" : nil) { Text(n) }
         }
         .onDisappear { stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }

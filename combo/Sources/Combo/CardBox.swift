@@ -42,6 +42,19 @@ final class CardModel: ObservableObject {
         return n
     }
 
+    @discardableResult
+    func update(_ id: UUID, _ front: String, _ back: String, _ subject: String) -> Bool {
+        let ok = deck.update(id, front: front, back: back, subject: subject)
+        save()
+        return ok
+    }
+
+    func copyAll() -> Int {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(deck.text(subject: subject), forType: .string)
+        return deck.cards.filter { subject == nil || $0.subject == subject }.count
+    }
+
     func remove(_ c: Card) {
         deck.remove(c.id)
         save()
@@ -56,6 +69,7 @@ struct CardView: View {
     @State private var back = ""
     @State private var newSubject = ""
     @State private var note: String?
+    @State private var editing: UUID?
 
     var body: some View {
         VStack(spacing: 12) {
@@ -115,14 +129,26 @@ struct CardView: View {
         }
     }
 
+    private func edit(_ c: Card) {
+        editing = c.id
+        (front, back, newSubject) = (c.front, c.back, c.subject)
+    }
+
+    private func stopEditing() {
+        editing = nil
+        (front, back) = ("", "")
+    }
+
     @ViewBuilder private var cards: some View {
         VStack(spacing: 6) {
             TextField("Question", text: $front)
             TextField("Answer", text: $back)
             HStack {
                 TextField("Subject, like Physics", text: $newSubject)
-                Button("Add") {
-                    if model.add(front, back, newSubject) { (front, back) = ("", "") }
+                if editing != nil { Button("Cancel") { stopEditing() } }
+                Button(editing == nil ? "Add" : "Save") {
+                    let ok = editing.map { model.update($0, front, back, newSubject) } ?? model.add(front, back, newSubject)
+                    if ok { stopEditing() }
                 }
                 .keyboardShortcut(.return, modifiers: [])
                 .disabled(front.trimmingCharacters(in: .whitespaces).isEmpty || back.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -133,6 +159,12 @@ struct CardView: View {
                     note = n == 0 ? "Nothing found. One card a line: question | answer" : "\(n) added"
                 }
                 .buttonStyle(.link)
+                Button("Copy All as Text") {
+                    let n = model.copyAll()
+                    note = n == 1 ? "1 card copied" : "\(n) cards copied"
+                }
+                .buttonStyle(.link)
+                .disabled(model.deck.cards.isEmpty)
                 Spacer()
                 if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
             }
@@ -142,13 +174,16 @@ struct CardView: View {
             ForEach(model.deck.cards.filter { model.subject == nil || $0.subject == model.subject }) { c in
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(c.front).lineLimit(1)
+                        Text(c.front).lineLimit(1).fontWeight(editing == c.id ? .semibold : .regular)
                         Text(c.back).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Text("Box \(c.box)").font(.caption2).foregroundStyle(.tertiary)
-                    Button { model.remove(c) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Remove").accessibilityLabel("Remove \(c.front)")
+                    Button { if editing == c.id { stopEditing() }; model.remove(c) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).help("Remove").accessibilityLabel("Remove \(c.front)")
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { edit(c) }
+                .help("Click to change it")
             }
         }
         .listStyle(.plain)
@@ -196,6 +231,8 @@ final class CardBoxFeature: NSObject, Feature {
 
     var quick: [Quick] { [Quick(label, symbol: "rectangle.on.rectangle", shortcut: hotKey.shortcut, on: panel?.isVisible ?? false) { [weak self] in DispatchQueue.main.async { self?.toggle() } }] }
 
+    var shortcuts: [(String, HotKey)] { [("Cards", hotKey)] }
+
     func fill(_ menu: NSMenu) {
         let i = ActionItem(panel?.isVisible == true ? "Hide the Cards" : "Learn") { [weak self] in DispatchQueue.main.async { self?.toggle() } }
         hotKey.shortcut?.show(in: i)
@@ -223,7 +260,7 @@ struct CardBoxSettings: View {
     var body: some View {
         Section("Cards") {
             ShortcutRow("Show and hide", hotKey)
-            Text("A card you know comes back after 1, 3, 7 and then 16 days; one you do not know comes again at once. Space shows the answer, 1 and 2 answer. Cards are kept on this Mac.")
+            Text("A card you know comes back after 1, 3, 7 and then 16 days; one you do not know comes again at once. Space shows the answer, 1 and 2 answer. Click a card under Cards to change it. Cards are kept on this Mac.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

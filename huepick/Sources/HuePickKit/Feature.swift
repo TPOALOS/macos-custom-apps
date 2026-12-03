@@ -89,6 +89,8 @@ public final class HuePickFeature: NSObject, NSMenuDelegate, Feature {
 
     public var quick: [Quick] { [Quick("Pick a Colour", symbol: "eyedropper", shortcut: hotKey.shortcut) { [weak self] in self?.pick() }] }
 
+    public var shortcuts: [(String, HotKey)] { [("Pick a colour", hotKey)] }
+
     public func fill(_ menu: NSMenu) {
         let p = Agent.item("Pick a Colour", self, #selector(pick))
         hotKey.shortcut?.show(in: p)

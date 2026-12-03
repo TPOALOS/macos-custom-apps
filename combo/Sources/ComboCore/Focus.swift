@@ -18,6 +18,8 @@ public struct Focus: Equatable, Sendable {
     /// Rounds of focus finished on `day`.
     public private(set) var done = 0
     public private(set) var day: String
+    /// Rounds of focus by day, for the last weeks.
+    public private(set) var history: [String: Int] = [:]
 
     public init(focus: Double = 25, short: Double = 5, long: Double = 15, longAfter: Int = 4, now: Date) {
         minutes = [.focus: focus, .short: short, .long: long]
@@ -25,13 +27,22 @@ public struct Focus: Equatable, Sendable {
         day = Self.day(now)
     }
 
-    static func day(_ d: Date) -> String {
+    public static func day(_ d: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
         return "\(c.year!)-\(c.month!)-\(c.day!)"
     }
 
-    public mutating func restore(done: Int, day: String, now: Date) {
+    public mutating func restore(done: Int, day: String, now: Date, history: [String: Int] = [:]) {
+        self.history = history.filter { $0.value > 0 }
         if day == Self.day(now) { (self.done, self.day) = (max(0, done), day) }
+    }
+
+    /// Rounds of the last seven days, the oldest first.
+    public func week(now: Date) -> [(day: Date, rounds: Int)] {
+        (0..<7).reversed().map { back in
+            let d = Calendar.current.date(byAdding: .day, value: -back, to: now)!
+            return (d, history[Self.day(d)] ?? 0)
+        }
     }
 
     private func length(_ k: Kind) -> TimeInterval { max(1, minutes[k] ?? 1) * 60 }
@@ -75,9 +86,19 @@ public struct Focus: Equatable, Sendable {
 
     private mutating func finish(_ k: Kind, now: Date) -> Kind {
         let n = following
-        if k == .focus { done += 1 }
+        if k == .focus {
+            done += 1
+            history[day, default: 0] += 1
+            if history.count > 60 { history = history.filter { Self.age($0.key, now) < 60 } }        // two months are enough
+        }
         state = .waiting(n)
         return k
+    }
+
+    static func age(_ day: String, _ now: Date) -> Int {
+        let p = day.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, let d = Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else { return .max }
+        return Calendar.current.dateComponents([.day], from: d, to: now).day ?? .max
     }
 
     public func left(now: Date) -> TimeInterval? {

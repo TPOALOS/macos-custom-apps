@@ -173,6 +173,8 @@ final class MathPadFeature: NSObject, Feature {
 
     var quick: [Quick] { [Quick("Calculator", symbol: "function", shortcut: hotKey.shortcut, on: panel?.isVisible ?? false) { [weak self] in DispatchQueue.main.async { self?.toggle() } }] }
 
+    var shortcuts: [(String, HotKey)] { [("Calculator", hotKey)] }
+
     func fill(_ menu: NSMenu) {
         let i = ActionItem(panel?.isVisible == true ? "Hide the Calculator" : "Show the Calculator") { [weak self] in DispatchQueue.main.async { self?.toggle() } }
         hotKey.shortcut?.show(in: i)

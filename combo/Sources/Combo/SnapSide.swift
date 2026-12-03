@@ -36,6 +36,8 @@ final class SnapSideFeature: NSObject, Feature {
         hud.hide()
     }
 
+    var shortcuts: [(String, HotKey)] { keys.map { ($0.0.title, $0.1) } }
+
     func fill(_ menu: NSMenu) {
         if !Paste.trusted { menu.addItem(ActionItem("Allow Moving Windows \u{2026}") { Paste.askForTrust() }) }
         for (s, k) in keys {
