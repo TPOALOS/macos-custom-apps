@@ -15,15 +15,14 @@ final class PalModel: ObservableObject {
 
 struct PalView: View {
     @ObservedObject var model: PalModel
-    @AppStorage("colour") private var colour = "mint"
+    let store: UserDefaults
+    @AppStorage("friend") private var friendID = "pip"
     @AppStorage("size") private var size = 64.0
     @Environment(\.accessibilityReduceMotion) private var still
 
-    static let colours: [(String, String, Color)] = [("mint", "Mint", Color(red: 0.62, green: 0.86, blue: 0.76)), ("peach", "Peach", Color(red: 1, green: 0.76, blue: 0.64)),
-                                                     ("lilac", "Lilac", Color(red: 0.78, green: 0.72, blue: 0.95)), ("sky", "Sky", Color(red: 0.62, green: 0.8, blue: 0.97)),
-                                                     ("butter", "Butter", Color(red: 1, green: 0.88, blue: 0.56))]
+    private var friend: Friend { Friend(rawValue: friendID) ?? .pip }
 
-    private var mood: Pip.Mood {
+    private var mood: Mood {
         if model.cheer { return .happy }
         switch model.focus.state {
         case .running(.focus, _), .paused(.focus, _): return .reading
@@ -46,7 +45,7 @@ struct PalView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
             }
-            Pip(mood: mood, colour: Self.colours.first { $0.0 == colour }?.2 ?? Self.colours[0].2, size: size, blink: model.blink)
+            FriendView(friend: friend, mood: mood, colour: friend.colour(store.string(forKey: friend.colourKey) ?? ""), size: size, blink: model.blink)
                 .offset(y: model.cheer && !still ? -8 : 0)
             if let left = model.focus.left(now: model.now) {
                 HStack(spacing: 5) {
@@ -97,7 +96,7 @@ final class GrabView: NSView {
 @MainActor
 final class StudyPalFeature: NSObject, Feature {
     let name = "StudyPal"
-    static let standard: [String: Any] = ["focus": 25, "short": 5, "long": 15, "longAfter": 4, "colour": "mint", "size": 64.0, "continue": false, "shown": true]
+    static let standard: [String: Any] = ["focus": 25, "short": 5, "long": 15, "longAfter": 4, "friend": "pip", "size": 64.0, "continue": false, "shown": true]
     private let store: Store
     private let model: PalModel
     private let observers = Observers()
@@ -144,6 +143,9 @@ final class StudyPalFeature: NSObject, Feature {
 
     // MARK: the panel
 
+    /// The name of the friend that was chosen.
+    private var friendName: String { (Friend(rawValue: store.string(forKey: "friend") ?? "") ?? .pip).name }
+
     private func show() {
         store.set(true, forKey: "shown")
         if let panel { panel.orderFrontRegardless(); return }
@@ -155,7 +157,7 @@ final class StudyPalFeature: NSObject, Feature {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
-        let host = NSHostingView(rootView: PalView(model: model).defaultAppStorage(store.defaults))
+        let host = NSHostingView(rootView: PalView(model: model, store: store.defaults).defaultAppStorage(store.defaults))
         host.sizingOptions = []
         let grab = GrabView()
         grab.area = { [weak self] in
@@ -177,7 +179,7 @@ final class StudyPalFeature: NSObject, Feature {
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(p.frame) }), let f = NSScreen.main?.visibleFrame { p.setFrameOrigin(NSPoint(x: f.maxX - 210, y: f.minY + 20)) }
         p.orderFrontRegardless()
         panel = p
-        say(["Hi! I\u{2019}m Pip.", "Ready when you are."].randomElement()!, for: 3)
+        say(["Hi! I\u{2019}m \(friendName).", "Ready when you are."].randomElement()!, for: 3)
     }
 
     private func hide() {
@@ -189,7 +191,15 @@ final class StudyPalFeature: NSObject, Feature {
         let m = NSMenu()
         fill(m)
         m.addItem(.separator())
-        m.addItem(ActionItem("Hide Pip") { [weak self] in self?.hide() })
+        let friends = NSMenuItem(title: "Friend", action: nil, keyEquivalent: "")
+        friends.submenu = NSMenu()
+        for f in Friend.allCases {
+            let i = ActionItem(f.name) { [weak self] in self?.store.set(f.rawValue, forKey: "friend") }
+            i.state = f.name == friendName ? .on : .off
+            friends.submenu?.addItem(i)
+        }
+        m.addItem(friends)
+        m.addItem(ActionItem("Hide \(friendName)") { [weak self] in self?.hide() })
         if let v = e.window?.contentView { m.popUp(positioning: nil, at: v.convert(e.locationInWindow, from: nil), in: v) }
     }
 
@@ -284,44 +294,110 @@ final class StudyPalFeature: NSObject, Feature {
         case .idle: break
         }
         menu.addItem(Agent.item(model.focus.done == 1 ? "1 round today" : "\(model.focus.done) rounds today", nil, nil))
-        if panel?.isVisible != true { menu.addItem(ActionItem("Show Pip") { [weak self] in self?.show() }) }
+        if panel?.isVisible != true { menu.addItem(ActionItem("Show \(friendName)") { [weak self] in self?.show() }) }
     }
 
-    var settings: AnyView { AnyView(StudyPalSettings(hotKey: hotKey).defaultAppStorage(store.defaults)) }
+    var settings: AnyView { AnyView(StudyPalSettings(hotKey: hotKey, store: store.defaults).defaultAppStorage(store.defaults)) }
 }
 
 struct StudyPalSettings: View {
     let hotKey: HotKey
+    @AppStorage("friend") private var friendID = "pip"
+    @AppStorage("size") private var size = 64.0
     @AppStorage("focus") private var focus = 25
     @AppStorage("short") private var short = 5
     @AppStorage("long") private var long = 15
     @AppStorage("longAfter") private var longAfter = 4
     @AppStorage("continue") private var continuing = false
-    @AppStorage("colour") private var colour = "mint"
-    @AppStorage("size") private var size = 64.0
+    let store: UserDefaults
+    @State private var more = false
+    @State private var colourID = ""
+
+    private var friend: Friend { Friend(rawValue: friendID) ?? .pip }
 
     var body: some View {
-        Section("Pip") {
-            HStack {
-                Spacer()
-                ForEach(["idle", "reading", "sleeping", "happy"], id: \.self) { m in
-                    Pip(mood: ["idle": .idle, "reading": .reading, "sleeping": .sleeping, "happy": .happy][m]!, colour: PalView.colours.first { $0.0 == colour }?.2 ?? .mint, size: 46)
+        Section {
+            HStack(spacing: 10) {
+                ForEach(Friend.allCases) { f in
+                    FriendCard(friend: f, chosen: f == friend, colour: f.colour(store.string(forKey: f.colourKey) ?? "")) { friendID = f.rawValue }
                 }
-                Spacer()
             }
-            .accessibilityHidden(true)
-            Picker("Colour", selection: $colour) { ForEach(PalView.colours, id: \.0) { Text($0.1).tag($0.0) } }
-            Picker("Size", selection: $size) { Text("Small").tag(48.0); Text("Medium").tag(64.0); Text("Large").tag(84.0) }
-            Text("Drag Pip anywhere. A click opens its menu.").font(.callout).foregroundStyle(.secondary)
+            LabeledContent(friend == .girl ? "Hair" : friend == .cat ? "Fur" : "Colour") {
+                Swatches(colours: friend.colours, chosen: colourID.isEmpty ? friend.colours[0].id : colourID) { set($0) }
+            }
+            Picker("Size", selection: $size) { Text("Small").tag(48.0); Text("Medium").tag(64.0); Text("Large").tag(84.0) }.pickerStyle(.segmented)
+        } header: {
+            Text("Your study friend")
+        } footer: {
+            Text("It sits on your screen and keeps you company. Drag it anywhere; click it to start, pause or hide it.").foregroundStyle(.secondary)
         }
-        Section("Rounds") {
-            ShortcutRow("Start and pause", hotKey)
-            Picker("Focus for", selection: $focus) { ForEach([15, 20, 25, 30, 45, 50, 60, 90], id: \.self) { Text("\($0) minutes").tag($0) } }
-            Picker("Short break", selection: $short) { ForEach([3, 5, 10], id: \.self) { Text("\($0) minutes").tag($0) } }
-            Picker("Long break", selection: $long) { ForEach([10, 15, 20, 30], id: \.self) { Text("\($0) minutes").tag($0) } }
-            Picker("Long break after", selection: $longAfter) { ForEach([2, 3, 4, 5, 6], id: \.self) { Text("\($0) rounds").tag($0) } }
-            Toggle("Start the next round by itself", isOn: $continuing)
-            Text("Makes no sound: Pip shows when a round is over.").font(.callout).foregroundStyle(.secondary)
+        .onAppear { colourID = store.string(forKey: friend.colourKey) ?? "" }
+        .onChange(of: friendID) { colourID = store.string(forKey: friend.colourKey) ?? "" }
+
+        Section {
+            ShortcutRow("Start or pause", hotKey)
+            Picker("Study for", selection: $focus) { ForEach([15, 20, 25, 30, 45, 50, 60, 90], id: \.self) { Text("\($0) minutes").tag($0) } }
+            Picker("Then rest for", selection: $short) { ForEach([3, 5, 10], id: \.self) { Text("\($0) minutes").tag($0) } }
+            DisclosureGroup("More", isExpanded: $more) {
+                Picker("A longer rest", selection: $long) { ForEach([10, 15, 20, 30], id: \.self) { Text("\($0) minutes").tag($0) } }
+                Picker("After", selection: $longAfter) { ForEach([2, 3, 4, 5, 6], id: \.self) { Text("\($0) rounds").tag($0) } }
+                Toggle("Start the next round by itself", isOn: $continuing)
+            }
+        } header: {
+            Text("Study timer")
+        } footer: {
+            Text("You study for \(focus) minutes, then rest for \(short). After \(longAfter) rounds you get a longer rest of \(long) minutes. \(friend.name) reads while you study, sleeps while you rest and is glad when a round is done. No sound.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func set(_ id: String) {
+        colourID = id
+        store.set(id, forKey: friend.colourKey)
+    }
+}
+
+struct FriendCard: View {
+    let friend: Friend
+    let chosen: Bool
+    let colour: Color
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(spacing: 2) {
+                FriendView(friend: friend, mood: chosen ? .happy : .idle, colour: colour, size: 54)
+                Text(friend.name).font(.callout.weight(chosen ? .semibold : .regular))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(chosen ? AnyShapeStyle(.tint.opacity(0.16)) : AnyShapeStyle(Color.primary.opacity(0.04))))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(chosen ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.clear), lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(friend.name), \(friend.kind)")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+struct Swatches: View {
+    let colours: [(id: String, name: String, colour: Color)]
+    let chosen: String
+    let choose: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(colours, id: \.id) { c in
+                Button { choose(c.id) } label: {
+                    Circle().fill(c.colour).frame(width: 18, height: 18).padding(3)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(c.id == chosen ? 0.7 : 0.15), lineWidth: c.id == chosen ? 1.5 : 1))
+                }
+                .buttonStyle(.plain)
+                .help(c.name)
+                .accessibilityLabel(c.name)
+                .accessibilityAddTraits(c.id == chosen ? .isSelected : [])
+            }
         }
     }
 }

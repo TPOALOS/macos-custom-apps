@@ -17,7 +17,7 @@ All the apps of this repository in one, and six more: one icon in the menu bar, 
 | | SnapSide | put windows in their place, ⌃⌥ with the arrows and more |
 | | JotPad | a note that is always at hand, ⌃⌥N |
 | | BreakTime | reminds of breaks, without a sound; off until you turn it on |
-| | StudyPal | Pip, a small friend on the screen that keeps time while you study, ⌃⌥P |
+| | StudyPal | a study timer with a little friend on the screen: Pip the sprout, Mochi the cat or Hana, ⌃⌥P |
 | | MathPad | a calculator for maths and physics, with the constants of physics, ⌃⌥M |
 | | CardBox | cards to learn, which come back after 1, 3, 7 and 16 days, ⌃⌥F |
 

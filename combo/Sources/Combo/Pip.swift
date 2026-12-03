@@ -11,7 +11,6 @@ extension Color {
 
 /// Pip, the small friend of StudyPal. Drawn with shapes only.
 struct Pip: View {
-    enum Mood: Equatable { case idle, reading, sleeping, happy }
     let mood: Mood
     let colour: Color
     let size: CGFloat
@@ -22,16 +21,14 @@ struct Pip: View {
 
     var body: some View {
         ZStack {
-            Ellipse().fill(.black.opacity(0.13)).frame(width: s * 0.62, height: s * 0.1).blur(radius: 2).offset(y: s * 0.43)
+            Shadow(s: s)
             sprout.offset(y: -s * 0.43)
             body0
             face.offset(y: mood == .reading ? s * 0.04 : 0)
-            if mood == .reading { book.offset(y: s * 0.3) }
+            if mood == .reading { Book(s: s).offset(y: s * 0.3) }
             if mood == .sleeping { Zs().offset(x: s * 0.38, y: -s * 0.36) }
         }
         .frame(width: s * 1.2, height: s * 1.15)
-        .accessibilityElement()
-        .accessibilityLabel(["Pip", mood == .reading ? "is reading" : mood == .sleeping ? "is sleeping" : mood == .happy ? "is happy" : "is waiting"].joined(separator: " "))
     }
 
     private var body0: some View {
@@ -85,20 +82,6 @@ struct Pip: View {
         default: Arc(up: false).stroke(ink, style: StrokeStyle(lineWidth: s * 0.03, lineCap: .round)).frame(width: s * 0.1, height: s * 0.04)
         }
     }
-
-    private var book: some View {
-        ZStack {
-            HStack(spacing: s * 0.01) {
-                RoundedRectangle(cornerRadius: s * 0.02).fill(.white).frame(width: s * 0.2, height: s * 0.16)
-                RoundedRectangle(cornerRadius: s * 0.02).fill(.white).frame(width: s * 0.2, height: s * 0.16)
-            }
-            .padding(s * 0.02)
-            .background(RoundedRectangle(cornerRadius: s * 0.03).fill(Color(red: 0.36, green: 0.45, blue: 0.62)))
-            VStack(spacing: s * 0.025) { ForEach(0..<3, id: \.self) { _ in HStack(spacing: s * 0.06) { line; line } } }
-        }
-    }
-
-    private var line: some View { Capsule().fill(Color(white: 0.75)).frame(width: s * 0.13, height: s * 0.012) }
 }
 
 /// A curve: a smile below, a happy eye above.

@@ -1,3 +1,4 @@
+import AppKit
 import Common
 import SwiftUI
 
@@ -32,7 +33,13 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 690, height: 600)
+        .frame(width: 690, height: Self.height)
+    }
+
+    /// Never taller than the screen: a window cut by the bottom of the screen hides the top of its list.
+    static var height: CGFloat {
+        let room = (NSScreen.main?.visibleFrame.height ?? 800) - 70
+        return max(380, min(600, room))
     }
 
     private func toggle(_ p: Part) -> Binding<Bool> { Binding(get: { parts.running[p.id] != nil }, set: { parts.set($0, p) }) }
