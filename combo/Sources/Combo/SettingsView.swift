@@ -1,4 +1,5 @@
 import AppKit
+import ComboCore
 import Common
 import SwiftUI
 
@@ -9,6 +10,7 @@ struct SettingsView: View {
     @State private var changes = 0                 // a shortcut was changed: look for clashes again
     @AppStorage("menuQuick") private var quick = false
     @AppStorage("menuIcon") private var menuIcon = "comb"
+    @AppStorage("desk.look") private var lookID = ""
 
     var body: some View {
         HStack(spacing: 0) {
@@ -73,6 +75,10 @@ struct SettingsView: View {
         return Form {
             Section {
                 Text("Each shortcut works in every app. Click one to change it; Escape cancels and Delete removes it.").foregroundStyle(.secondary)
+                Toggle(isOn: $quick) {
+                    Text("Also list them at the top of the menu")
+                    Text("Otherwise the menu has one line for each kind of app")
+                }
             }
             ForEach(Category.allCases) { g in
                 let rows = all.filter { $0.0.group == g }
@@ -112,30 +118,88 @@ struct SettingsView: View {
         .toggleStyle(.switch)
     }
 
+    /// One small tile per app: tap to turn it on or off.
+    private func chip(_ p: Part) -> some View {
+        let on = parts.running[p.id] != nil
+        return Button { parts.set(!on, p) } label: {
+            HStack(spacing: 7) {
+                Image(systemName: p.symbol).font(.system(size: 12, weight: .medium)).frame(width: 16)
+                Text(p.name).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(on ? AnyShapeStyle(.tint.opacity(0.14)) : AnyShapeStyle(Color.primary.opacity(0.04))))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(on ? AnyShapeStyle(.tint.opacity(0.5)) : AnyShapeStyle(Color.primary.opacity(0.08))))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(p.summary)
+        .accessibilityLabel(p.name)
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityHint(p.summary)
+    }
+
+    /// The sky of the look with its two colours on it.
+    private func swatch(_ l: Look) -> some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(LinearGradient(colors: l.sky.map(\.color), startPoint: .top, endPoint: .bottom))
+            .overlay(alignment: .bottomTrailing) {
+                HStack(spacing: 3) {
+                    Circle().fill(l.accent.color).frame(width: 9, height: 9)
+                    if !l.oneColour { Circle().fill(l.accent2.color).frame(width: 9, height: 9) }
+                }
+                .padding(5)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
+            .frame(width: 54, height: 34)
+            .accessibilityHidden(true)
+    }
+
     private var general: some View {
         Form {
             Section {
                 HStack(spacing: 14) {
-                    if let i = Part.icon("combo") { Image(nsImage: i).resizable().interpolation(.high).frame(width: 60, height: 60).accessibilityHidden(true) }
+                    if let i = Part.icon("combo") { Image(nsImage: i).resizable().interpolation(.high).frame(width: 52, height: 52).accessibilityHidden(true) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Combo").font(.title2.weight(.semibold))
-                        Text("Small apps in one. Turn on what you need; each app has its page on the left.").foregroundStyle(.secondary)
+                        Text("Small apps in one. Tap an app below to turn it on.").foregroundStyle(.secondary)
                     }
                 }
                 LoginRow()
             }
-            ThemeSection()
-            Section("Menu bar") {
-                Picker("Icon", selection: $menuIcon) {
+            Section {
+                HStack(spacing: 12) {
+                    if let l = Look.find(lookID) {
+                        swatch(l)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(l.name)
+                            Text("Wallpaper, widgets, Terminal and these windows").font(.callout).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Image(systemName: "paintpalette").font(.system(size: 18)).foregroundStyle(.tint).frame(width: 54, height: 34)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.05)))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("No theme yet")
+                            Text("Pick one of \(Look.all.count) ready looks; everything follows it").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Button(lookID.isEmpty ? "Choose\u{2026}" : "Change\u{2026}") { page = "looks" }
+                }
+                Picker("Menu bar icon", selection: $menuIcon) {
                     ForEach(MenuIcon.allCases) { i in Image(nsImage: i.image(filled: false)).accessibilityLabel(i.rawValue).tag(i.rawValue) }
                 }
                 .pickerStyle(.segmented)
-                Toggle(isOn: $quick) {
-                    Text("Also list every shortcut at the top")
-                    Text("Otherwise the menu has one line for each kind of app")
+            } header: {
+                Text("Theme")
+            }
+            ForEach(Category.allCases) { g in
+                Section(g.title) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: 8)], spacing: 8) { ForEach(Part.of(g)) { chip($0) } }
+                        .padding(.vertical, 2)
                 }
             }
-            ForEach(Category.allCases) { g in Section(g.title) { ForEach(Part.of(g)) { row($0) } } }
         }
         .formStyle(.grouped)
     }

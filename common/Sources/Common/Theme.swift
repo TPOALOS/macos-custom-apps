@@ -14,7 +14,13 @@ public enum Theme {
                                  Accent(id: "plum", name: "Plum", light: 0x74567F, dark: 0xBFA0CB)]
     public static let changed = Notification.Name("TPOALOS.theme")
 
-    static func accent(_ id: String?) -> Accent { accents.first { $0.id == id } ?? accents[0] }
+    /// "look": a colour an app chose for itself, kept as "theme.custom" (0xRRGGBB), for example the accent of a look for the whole Mac.
+    static func accent(_ id: String?) -> Accent {
+        if id == "look", let hex = UserDefaults.standard.object(forKey: "theme.custom") as? Int {
+            return Accent(id: "look", name: "From the look", light: UInt32(hex), dark: UInt32(hex))
+        }
+        return accents.first { $0.id == id } ?? accents[0]
+    }
     static var chosen: Accent { accent(UserDefaults.standard.string(forKey: "theme.accent")) }
 
     static func rgb(_ hex: UInt32) -> Color { Color(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }

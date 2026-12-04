@@ -50,21 +50,43 @@ public struct RGB: Codable, Hashable, Sendable {
     public static let white = RGB(1, 1, 1), black = RGB(0, 0, 0)
 }
 
-/// A look for the whole Mac: wallpaper colours, light or dark, the accent of macOS and the colours of the Terminal.
+/// The letters of the widgets.
+public enum Typeface: String, Sendable { case rounded, plain, serif, mono }
+
+/// The card behind each widget.
+public enum CardStyle: String, CaseIterable, Sendable {
+    case glass, tinted, outline, clear
+    public var title: String { ["glass": "Glass", "tinted": "Tinted", "outline": "Outline", "clear": "No card"][rawValue]! }
+}
+
+/// A look for the whole Mac: wallpaper colours, light or dark, the accent of macOS, the colours of the Terminal and the
+/// design of the widgets. One colour leads; a second one, often of a neighbouring hue, gives depth.
 public struct Look: Identifiable, Sendable {
     public let id: String
     public let name: String
     public let dark: Bool
     /// From the top of the wallpaper to its bottom.
     public let sky: [RGB]
-    /// The soft light on the wallpaper, and the colour of the widgets' highlights.
+    /// The leading colour: the light on the wallpaper, highlights of the widgets, the cursor.
     public let accent: RGB
+    /// The second colour; the same as the first for a look of one colour.
+    public let accent2: RGB
     /// The accent of macOS: -1 graphite, 0 red, 1 orange, 2 yellow, 3 green, 4 blue, 5 purple, 6 pink.
     public let systemAccent: Int
+    public let typeface: Typeface
+    public let card: CardStyle
+    /// The weight of the clock: 0 thin, 1 light, 2 regular, 3 medium.
+    public let weight: Int
+    public let backdrop: Backdrop
 
-    public init(_ id: String, _ name: String, dark: Bool, sky: [UInt32], accent: UInt32, systemAccent: Int) {
+    public init(_ id: String, _ name: String, dark: Bool, sky: [UInt32], accent: UInt32, second: UInt32? = nil, systemAccent: Int,
+                type: Typeface = .rounded, card: CardStyle = .glass, weight: Int = 1, backdrop: Backdrop = .glow) {
         (self.id, self.name, self.dark, self.sky, self.accent, self.systemAccent) = (id, name, dark, sky.map { RGB(hex: $0) }, RGB(hex: accent), systemAccent)
+        accent2 = RGB(hex: second ?? accent)
+        (self.typeface, self.card, self.weight, self.backdrop) = (type, card, weight, backdrop)
     }
+
+    public var oneColour: Bool { accent == accent2 }
 
     /// The background of the Terminal: the darkest colour of a dark look, the lightest of a light one.
     public var background: RGB { dark ? sky.min { $0.luminance < $1.luminance }! : sky.max { $0.luminance < $1.luminance }! }
@@ -102,14 +124,25 @@ public struct Look: Identifiable, Sendable {
     }
 
     public static let all = [
-        Look("midnight", "Midnight", dark: true, sky: [0x1B2340, 0x0B1020], accent: 0x7AA2F7, systemAccent: 4),
-        Look("graphite", "Graphite", dark: true, sky: [0x2A2A2D, 0x121214], accent: 0xB9BDC4, systemAccent: -1),
-        Look("forest", "Forest", dark: true, sky: [0x1F3A2C, 0x0D1A13], accent: 0x8FD19E, systemAccent: 3),
-        Look("ocean", "Ocean", dark: true, sky: [0x0F3A4A, 0x061820], accent: 0x6FD3E0, systemAccent: 4),
-        Look("rose", "Ros\u{e9}", dark: true, sky: [0x3A1E3A, 0x170E19], accent: 0xF2A7C3, systemAccent: 6),
-        Look("ember", "Ember", dark: true, sky: [0x3A2218, 0x140C09], accent: 0xF0A868, systemAccent: 1),
-        Look("dune", "Dune", dark: false, sky: [0xF3E9DC, 0xDCC6A8], accent: 0xB8763C, systemAccent: 1),
-        Look("paper", "Paper", dark: false, sky: [0xF7F7F5, 0xE4E4E0], accent: 0x55595F, systemAccent: -1),
+        // dark
+        Look("midnight", "Midnight", dark: true, sky: [0x1B2340, 0x0B1020], accent: 0x7AA2F7, second: 0xBB9AF7, systemAccent: 4, type: .rounded, card: .glass, weight: 0, backdrop: .glow),
+        Look("graphite", "Graphite", dark: true, sky: [0x2A2A2D, 0x121214], accent: 0xB9BDC4, systemAccent: -1, type: .plain, card: .tinted, weight: 1, backdrop: .plain),
+        Look("mono", "Mono", dark: true, sky: [0x1C1C1C, 0x050505], accent: 0xEDEDED, systemAccent: -1, type: .mono, card: .outline, weight: 2, backdrop: .lines),
+        Look("forest", "Forest", dark: true, sky: [0x1F3A2C, 0x0D1A13], accent: 0x8FD19E, second: 0xE6D3A3, systemAccent: 3, type: .serif, card: .tinted, weight: 1, backdrop: .lines),
+        Look("ocean", "Ocean", dark: true, sky: [0x0F3A4A, 0x061820], accent: 0x6FD3E0, second: 0x7AA2F7, systemAccent: 4, type: .rounded, card: .glass, weight: 0, backdrop: .waves),
+        Look("aurora", "Aurora", dark: true, sky: [0x10202A, 0x06090F], accent: 0x5EEAD4, second: 0xA78BFA, systemAccent: 5, type: .rounded, card: .glass, weight: 0, backdrop: .orbs),
+        Look("fjord", "Fjord", dark: true, sky: [0x2B3440, 0x151A21], accent: 0xA3BFD9, second: 0xD8DEE9, systemAccent: 4, type: .plain, card: .outline, weight: 1, backdrop: .waves),
+        Look("rose", "Ros\u{e9}", dark: true, sky: [0x3A1E3A, 0x170E19], accent: 0xF2A7C3, second: 0xC9A7F2, systemAccent: 6, type: .rounded, card: .glass, weight: 1, backdrop: .orbs),
+        Look("sunset", "Sunset", dark: true, sky: [0x2D1B3D, 0x120A1C], accent: 0xFF9E64, second: 0xF7768E, systemAccent: 1, type: .rounded, card: .glass, weight: 1, backdrop: .glow),
+        Look("ember", "Ember", dark: true, sky: [0x3A2218, 0x140C09], accent: 0xF0A868, second: 0xE86F5C, systemAccent: 1, type: .plain, card: .tinted, weight: 2, backdrop: .glow),
+        Look("espresso", "Espresso", dark: true, sky: [0x2B1D16, 0x120C09], accent: 0xD9B38C, second: 0xF2E6D8, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .plain),
+        // light
+        Look("paper", "Paper", dark: false, sky: [0xF7F7F5, 0xE4E4E0], accent: 0x55595F, systemAccent: -1, type: .plain, card: .outline, weight: 1, backdrop: .plain),
+        Look("dune", "Dune", dark: false, sky: [0xF3E9DC, 0xDCC6A8], accent: 0x9A5F2B, second: 0x5E7045, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .waves),
+        Look("sakura", "Sakura", dark: false, sky: [0xFBEFF2, 0xF2D5DD], accent: 0xB8476E, second: 0x4F7A4A, systemAccent: 6, type: .rounded, card: .tinted, weight: 1, backdrop: .orbs),
+        Look("matcha", "Matcha", dark: false, sky: [0xEEF3E6, 0xD5E2C3], accent: 0x4A7339, second: 0x8A5A2B, systemAccent: 3, type: .serif, card: .tinted, weight: 2, backdrop: .lines),
+        Look("arctic", "Arctic", dark: false, sky: [0xEEF4F8, 0xD6E3EC], accent: 0x2F6BA8, second: 0x2F7F78, systemAccent: 4, type: .plain, card: .glass, weight: 0, backdrop: .glow),
+        Look("lavender", "Lavender", dark: false, sky: [0xF2EEF9, 0xDCD3EE], accent: 0x6A4BAE, second: 0xA04A78, systemAccent: 5, type: .rounded, card: .tinted, weight: 1, backdrop: .orbs),
     ]
 
     public static func find(_ id: String) -> Look? { all.first { $0.id == id } }

@@ -27,16 +27,19 @@ enum Wallpaper {
             break
         case .glow:
             glow(CGPoint(x: W * r(0.62, 0.82), y: H * r(0.55, 0.75)), u * 0.9, look.accent, 0.22 * soft)
-            glow(CGPoint(x: W * r(0.08, 0.3), y: H * r(0.1, 0.3)), u * 0.7, look.accent.mix(look.sky[0], 0.4), 0.12 * soft)
+            glow(CGPoint(x: W * r(0.08, 0.3), y: H * r(0.1, 0.3)), u * 0.7, look.oneColour ? look.accent.mix(look.sky[0], 0.4) : look.accent2, (look.oneColour ? 0.12 : 0.16) * soft)
         case .orbs:
-            let hue = look.accent.hsl
             for i in 0..<6 {
-                var shifted = RGB(h: (hue.h + Double(i) * 18 - 45 + 360).truncatingRemainder(dividingBy: 360), s: min(0.75, hue.s), l: hue.l)
+                // two colours take turns; one colour walks a little around its hue
+                let hue = (i % 2 == 1 && !look.oneColour ? look.accent2 : look.accent).hsl
+                let step = look.oneColour ? Double(i) * 18 - 45 : Double(i / 2) * 12 - 12
+                var shifted = RGB(h: (hue.h + step + 360).truncatingRemainder(dividingBy: 360), s: min(0.75, hue.s), l: hue.l)
                 if !look.dark { shifted = shifted.mix(.white, 0.35) }     // light looks keep light orbs, not grey stains
                 glow(CGPoint(x: W * r(0.05, 0.95), y: H * r(0.05, 0.95)), u * r(0.25, 0.55), shifted, r(0.10, 0.22) * soft)
             }
         case .waves:
             glow(CGPoint(x: W * 0.75, y: H * 0.8), u * 0.8, look.accent, 0.10 * soft)
+            if !look.oneColour { glow(CGPoint(x: W * 0.15, y: H * 0.35), u * 0.6, look.accent2, 0.08 * soft) }
             for i in 0..<5 {
                 let t = CGFloat(i) / 4
                 let base = H * (0.42 - 0.085 * t), amp = H * r(0.04, 0.08), phase = r(0, .pi * 2), k = r(1.2, 2.2)
@@ -50,13 +53,14 @@ enum Wallpaper {
                 }
                 p.addLine(to: CGPoint(x: W, y: 0))
                 p.closeSubpath()
-                let colour = look.sky.last!.mix(look.accent, 0.10 + 0.07 * Double(t)).mix(look.dark ? .black : .white, 0.10 * Double(t))
+                let colour = look.sky.last!.mix(look.accent.mix(look.accent2, Double(t)), 0.10 + 0.07 * Double(t)).mix(look.dark ? .black : .white, 0.10 * Double(t))
                 c.addPath(p)
                 c.setFillColor(cg(colour, 0.55 + 0.1 * Double(t)))
                 c.fillPath()
             }
         case .lines:
             glow(CGPoint(x: W * 0.3, y: H * 0.65), u * 0.9, look.accent, 0.08 * soft)
+            if !look.oneColour { glow(CGPoint(x: W * 0.8, y: H * 0.2), u * 0.6, look.accent2, 0.07 * soft) }
             // lines of equal height on a gentle, made-up landscape
             let cx = W * r(0.55, 0.7), cy = H * r(0.4, 0.6)
             let a1 = r(0, .pi * 2), a2 = r(0, .pi * 2)
@@ -71,7 +75,7 @@ enum Wallpaper {
                     if s == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
                 }
                 c.addPath(p)
-                c.setStrokeColor(cg(look.accent, (level % 5 == 0 ? 0.22 : 0.11) * soft))
+                c.setStrokeColor(cg(level % 5 == 0 ? look.accent2 : look.accent, (level % 5 == 0 ? 0.22 : 0.11) * soft))
                 c.strokePath()
             }
         }

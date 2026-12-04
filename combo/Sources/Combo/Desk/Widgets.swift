@@ -21,8 +21,25 @@ final class DeskModel: ObservableObject {
     @Published var memory = 0.0
     @Published var diskFree: Int64 = 0
     @Published var look = Look.all[0]
-    @Published var style = "glass"
+    /// "look" lets the look choose the card; or one of the CardStyle names.
+    @Published var style = "look"
     @Published var scale: CGFloat = 1
+
+    var card: CardStyle { CardStyle(rawValue: style) ?? look.card }
+    /// Letters in the typeface of the look.
+    func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        let design: Font.Design = [.rounded: .rounded, .plain: .default, .serif: .serif, .mono: .monospaced][look.typeface]!
+        return .system(size: size * scale, weight: weight, design: design)
+    }
+    /// The large numbers: the clock, the battery.
+    var numberWeight: Font.Weight { [.thin, .light, .regular, .medium][min(3, max(0, look.weight))] }
+    var ink: Color { look.dark ? Color(white: 0.96) : Color(white: 0.12) }
+    var first: Color { look.accent.color }
+    var second: Color { look.accent2.color }
+    /// Text on a circle of the leading colour.
+    var onAccent: Color { look.accent.contrast(.black) >= look.accent.contrast(.white) ? .black : .white }
+    /// Both colours, for rings and bars; a look of one colour fades into itself.
+    var blend: [Color] { look.oneColour ? [first.opacity(0.75), first] : [first, second] }
     private var previous: [UInt64]?
     private var last = Date.distantPast
 
@@ -88,23 +105,25 @@ struct WidgetCard<Content: View>: View {
         self.content = content()
     }
 
-    var ink: Color { model.style == "clear" || model.look.dark ? .white : Color(white: 0.12) }
-
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22 * model.scale, style: .continuous)
         content
-            .foregroundStyle(ink)
+            .foregroundStyle(model.ink)
             .padding(16 * model.scale)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
-                if model.style == "tinted" {
-                    RoundedRectangle(cornerRadius: 22 * model.scale, style: .continuous).fill(model.look.background.color.opacity(0.78))
-                        .overlay(RoundedRectangle(cornerRadius: 22 * model.scale, style: .continuous).strokeBorder(model.look.accent.color.opacity(0.25)))
-                } else if model.style == "glass" {
-                    RoundedRectangle(cornerRadius: 22 * model.scale, style: .continuous).fill(.clear)
-                        .overlay(RoundedRectangle(cornerRadius: 22 * model.scale, style: .continuous).strokeBorder(.white.opacity(model.look.dark ? 0.12 : 0.35)))
+                switch model.card {
+                case .tinted:
+                    shape.fill(model.look.background.color.opacity(0.8)).overlay(shape.strokeBorder(model.first.opacity(0.22)))
+                case .glass:
+                    shape.fill(.clear).overlay(shape.strokeBorder(.white.opacity(model.look.dark ? 0.12 : 0.4)))
+                case .outline:
+                    shape.fill(model.look.background.color.opacity(0.18)).overlay(shape.strokeBorder(model.first.opacity(0.55), lineWidth: 1.2))
+                case .clear:
+                    EmptyView()
                 }
             }
-            .shadow(color: model.style == "clear" ? .black.opacity(0.45) : .clear, radius: 3, y: 1)
+            .shadow(color: model.card == .clear ? (model.look.dark ? .black.opacity(0.45) : .white.opacity(0.6)) : .clear, radius: 3, y: 1)
     }
 }
 
@@ -114,9 +133,9 @@ struct ClockWidget: View {
         WidgetCard(model) {
             VStack(alignment: .leading, spacing: 2 * model.scale) {
                 Text(model.now.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 46 * model.scale, weight: .thin, design: .rounded)).monospacedDigit()
+                    .font(model.font(46, model.numberWeight)).monospacedDigit()
                 Text(model.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(.system(size: 13 * model.scale, weight: .medium)).opacity(0.7)
+                    .font(model.font(13, .medium)).foregroundStyle(model.look.oneColour ? model.ink.opacity(0.7) : model.second)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -134,19 +153,19 @@ struct CalendarWidget: View {
         let names = (0..<7).map { cal.veryShortStandaloneWeekdaySymbols[($0 + cal.firstWeekday - 1) % 7] }
         WidgetCard(model) {
             VStack(alignment: .leading, spacing: 6 * model.scale) {
-                Text(model.now.formatted(.dateTime.month(.wide).year())).font(.system(size: 13 * model.scale, weight: .semibold)).foregroundStyle(model.look.accent.color)
+                Text(model.now.formatted(.dateTime.month(.wide).year())).font(model.font(13, .semibold)).foregroundStyle(model.first)
                 Grid(horizontalSpacing: 4 * model.scale, verticalSpacing: 3 * model.scale) {
-                    GridRow { ForEach(0..<7, id: \.self) { Text(names[$0]).font(.system(size: 10 * model.scale, weight: .semibold)).opacity(0.5).frame(maxWidth: .infinity) } }
+                    GridRow { ForEach(0..<7, id: \.self) { Text(names[$0]).font(model.font(10, .semibold)).opacity(0.5).frame(maxWidth: .infinity) } }
                     ForEach(0..<6, id: \.self) { week in
                         GridRow {
                             ForEach(0..<7, id: \.self) { d in
                                 let n = week * 7 + d - lead + 1
+                                let weekend = cal.isDateInWeekend(cal.date(byAdding: .day, value: n - 1, to: start)!)
                                 Text(n >= 1 && n <= days ? "\(n)" : "")
-                                    .font(.system(size: 11 * model.scale, weight: n == today ? .bold : .regular)).monospacedDigit()
-                                    .foregroundStyle(n == today ? (model.look.dark ? Color.black : Color.white) : Color.primary.opacity(0))
-                                    .overlay { if n != today && n >= 1 && n <= days { Text("\(n)").font(.system(size: 11 * model.scale)).monospacedDigit() } }
+                                    .font(model.font(11, n == today ? .bold : .regular)).monospacedDigit()
+                                    .foregroundStyle(n == today ? model.onAccent : weekend ? model.second.opacity(model.look.oneColour ? 0.6 : 1) : model.ink)
                                     .frame(maxWidth: .infinity, minHeight: 20 * model.scale)
-                                    .background { if n == today { Circle().fill(model.look.accent.color).frame(width: 22 * model.scale, height: 22 * model.scale) } }
+                                    .background { if n == today { Circle().fill(model.first).frame(width: 22 * model.scale, height: 22 * model.scale) } }
                             }
                         }
                     }
@@ -158,12 +177,15 @@ struct CalendarWidget: View {
 
 struct Ring: View {
     let value: Double
-    let colour: Color
+    let colours: [Color]
     let width: CGFloat
     var body: some View {
+        let v = max(0.001, min(1, value))
         ZStack {
-            Circle().stroke(colour.opacity(0.2), lineWidth: width)
-            Circle().trim(from: 0, to: max(0.001, min(1, value))).stroke(colour, style: StrokeStyle(lineWidth: width, lineCap: .round)).rotationEffect(.degrees(-90))
+            Circle().stroke(colours[0].opacity(0.2), lineWidth: width)
+            Circle().trim(from: 0, to: v)
+                .stroke(AngularGradient(colors: colours, center: .center, startAngle: .zero, endAngle: .degrees(360 * v)), style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
         }
     }
 }
@@ -174,16 +196,16 @@ struct BatteryWidget: View {
         WidgetCard(model) {
             if let b = model.battery {
                 ZStack {
-                    Ring(value: Double(b.percent) / 100, colour: b.percent <= 20 && !b.charging ? .red : model.look.accent.color, width: 7 * model.scale)
+                    Ring(value: Double(b.percent) / 100, colours: b.percent <= 20 && !b.charging ? [.red, .red] : model.blend, width: 7 * model.scale)
                     VStack(spacing: 0) {
-                        if b.charging { Image(systemName: "bolt.fill").font(.system(size: 11 * model.scale)).foregroundStyle(model.look.accent.color) }
-                        Text("\(b.percent)%").font(.system(size: 24 * model.scale, weight: .light, design: .rounded)).monospacedDigit()
-                        if let m = b.minutes { Text(String(format: "%d:%02d", m / 60, m % 60)).font(.system(size: 10 * model.scale)).opacity(0.6).monospacedDigit() }
+                        if b.charging { Image(systemName: "bolt.fill").font(.system(size: 11 * model.scale)).foregroundStyle(model.second) }
+                        Text("\(b.percent)%").font(model.font(24, model.numberWeight)).monospacedDigit()
+                        if let m = b.minutes { Text(String(format: "%d:%02d", m / 60, m % 60)).font(model.font(10)).opacity(0.6).monospacedDigit() }
                     }
                 }
                 .padding(4 * model.scale)
             } else {
-                VStack(spacing: 4) { Image(systemName: "powerplug.fill"); Text("No battery").font(.system(size: 12 * model.scale)) }.opacity(0.7)
+                VStack(spacing: 4) { Image(systemName: "powerplug.fill"); Text("No battery").font(model.font(12)) }.opacity(0.7)
             }
         }
     }
@@ -193,11 +215,11 @@ struct SystemWidget: View {
     @ObservedObject var model: DeskModel
     func bar(_ title: String, _ value: Double, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 3 * model.scale) {
-            HStack { Text(title).opacity(0.7); Spacer(); Text(text).monospacedDigit() }.font(.system(size: 11 * model.scale, weight: .medium))
+            HStack { Text(title).opacity(0.7); Spacer(); Text(text).monospacedDigit() }.font(model.font(11, .medium))
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.0)).background(Capsule().fill(model.look.accent.color.opacity(0.18)))
-                    Capsule().fill(model.look.accent.color).frame(width: max(4, g.size.width * min(1, value)))
+                    Capsule().fill(model.first.opacity(0.18))
+                    Capsule().fill(LinearGradient(colors: model.blend, startPoint: .leading, endPoint: .trailing)).frame(width: max(4, g.size.width * min(1, value)))
                 }
             }
             .frame(height: 5 * model.scale)
@@ -224,7 +246,7 @@ final class WidgetPanel: NSPanel {
 @MainActor
 final class WidgetsFeature: NSObject, Feature {
     let name = "Widgets"
-    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "style": "glass", "scale": 1.0, "arrange": false]
+    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "style": "look", "scale": 1.0, "arrange": false]
     private let store: Store
     private let observers = Observers()
     private let model = DeskModel()
@@ -236,6 +258,7 @@ final class WidgetsFeature: NSObject, Feature {
     func start() {
         apply()
         observers.settings { [weak self] in self?.apply() }
+        observers.add(Theme.changed) { [weak self] in self?.apply() }
         observers.add(NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.keepOnScreen() }
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.model.tick() } }
         t.tolerance = 0.3
@@ -256,7 +279,7 @@ final class WidgetsFeature: NSObject, Feature {
 
     private func apply() {
         model.look = Look.find(UserDefaults.standard.string(forKey: "desk.look") ?? "") ?? Look.all[0]
-        model.style = store.string(forKey: "style") ?? "glass"
+        model.style = store.string(forKey: "style") ?? "look"
         model.scale = CGFloat(min(1.4, max(0.8, store.double(forKey: "scale"))))
         let arrange = store.bool(forKey: "arrange")
         for (i, kind) in WidgetKind.allCases.enumerated() {
@@ -269,7 +292,7 @@ final class WidgetsFeature: NSObject, Feature {
             panels[kind] = p
             let size = CGSize(width: kind.size.width * model.scale, height: kind.size.height * model.scale)
             if p.frame.size != size { p.setContentSize(size) }
-            (p.contentView?.subviews.first as? NSVisualEffectView)?.isHidden = model.style != "glass"
+            (p.contentView?.subviews.first as? NSVisualEffectView)?.isHidden = model.card != .glass
             (p.contentView?.subviews.first as? NSVisualEffectView)?.material = model.look.dark ? .hudWindow : .popover
             p.appearance = NSAppearance(named: model.look.dark ? .darkAqua : .aqua)
             p.level = arrange ? .floating : desktopLevel
@@ -351,7 +374,7 @@ struct WidgetsSettings: View {
     @AppStorage("calendar") private var calendar = true
     @AppStorage("battery") private var battery = false
     @AppStorage("system") private var system = false
-    @AppStorage("style") private var style = "glass"
+    @AppStorage("style") private var style = "look"
     @AppStorage("scale") private var scale = 1.0
     @AppStorage("arrange") private var arrange = false
 
@@ -364,10 +387,13 @@ struct WidgetsSettings: View {
         } header: {
             Text("On the desktop")
         } footer: {
-            Text("They sit on the wallpaper, under every window. Their colours follow the look chosen under Looks.").foregroundStyle(.secondary)
+            Text("They sit on the wallpaper, under every window. Their colours, letters and cards follow the look chosen under Looks.").foregroundStyle(.secondary)
         }
         Section("Style") {
-            Picker("Card", selection: $style) { Text("Glass").tag("glass"); Text("Tinted").tag("tinted"); Text("No card").tag("clear") }.pickerStyle(.segmented)
+            Picker("Card", selection: $style) {
+                Text("As the look").tag("look")
+                ForEach(CardStyle.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
+            }
             Picker("Size", selection: $scale) { Text("Small").tag(0.85); Text("Medium").tag(1.0); Text("Large").tag(1.25) }.pickerStyle(.segmented)
             Toggle(isOn: $arrange) {
                 Text("Arrange the widgets")

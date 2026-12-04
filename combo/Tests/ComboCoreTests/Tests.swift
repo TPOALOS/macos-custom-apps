@@ -277,7 +277,14 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
         for i in 9...14 { #expect(a[i].contrast(l.background) >= 4.5, "\(l.id) bright colour \(i)") }
         #expect(a[8].contrast(l.background) >= 3, "\(l.id) grey")
         #expect((-1...6).contains(l.systemAccent))
+        // on the wallpaper and on the cards, both colours carry text: the month, the date
+        for sky in l.sky {
+            #expect(l.accent.contrast(sky) >= 3, "\(l.id) accent on \(sky.hex): \(l.accent.contrast(sky))")
+            #expect(l.accent2.contrast(sky) >= 3, "\(l.id) second colour on \(sky.hex): \(l.accent2.contrast(sky))")
+        }
+        #expect((0...3).contains(l.weight))
     }
+    #expect(Look.all.count >= 15 && Look.all.filter(\.dark).count >= 8 && Look.all.filter { !$0.dark }.count >= 5)
 }
 
 @Test func coloursAreRight() {

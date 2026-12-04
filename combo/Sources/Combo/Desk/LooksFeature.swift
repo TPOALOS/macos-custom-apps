@@ -110,6 +110,7 @@ final class Stylist {
             restartDock()
         }
         UserDefaults.standard.set(look.id, forKey: "desk.look")
+        followLook(look)
         return problems
     }
 
@@ -137,7 +138,26 @@ final class Stylist {
         }
         before = nil
         UserDefaults.standard.removeObject(forKey: "desk.look")
+        followLook(nil)
         return problems
+    }
+
+    /// Combo's own windows and widgets take the colour and the light or dark of the look; undo gives back the theme of before.
+    private func followLook(_ look: Look?) {
+        let d = UserDefaults.standard
+        if let look {
+            if d.dictionary(forKey: "desk.themeBefore") == nil {
+                d.set(["look": d.string(forKey: "theme.look") ?? "system", "accent": d.string(forKey: "theme.accent") ?? "graphite"], forKey: "desk.themeBefore")
+            }
+            d.set(Int(look.accent.hex.dropFirst(), radix: 16) ?? 0, forKey: "theme.custom")
+            d.set("look", forKey: "theme.accent")
+            d.set(look.dark ? "dark" : "light", forKey: "theme.look")
+        } else if let old = d.dictionary(forKey: "desk.themeBefore") as? [String: String] {
+            d.set(old["look"], forKey: "theme.look")
+            d.set(old["accent"], forKey: "theme.accent")
+            d.removeObject(forKey: "desk.themeBefore")
+        }
+        NotificationCenter.default.post(name: Theme.changed, object: nil)
     }
 
     /// Through System Events, as System Settings does it: apps change at once.
