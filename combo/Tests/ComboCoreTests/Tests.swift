@@ -361,3 +361,77 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
         #expect((16...255).contains(i))
     }
 }
+
+@Test func timetable() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    let monday9 = cal.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 9, minute: 10))!     // a Monday
+    var t = Timetable()
+    let ok1 = t.add(Lesson("Physics", weekday: 2, start: 9 * 60, end: 9 * 60 + 40))
+    #expect(ok1)
+    let ok2 = t.add(Lesson("Maths", weekday: 2, start: 10 * 60, end: 10 * 60 + 40))
+    #expect(ok2)
+    let ok3 = t.add(Lesson("Chemistry", weekday: 4, start: 8 * 60 + 30, end: 9 * 60 + 10))
+    #expect(ok3)
+    let ok4 = t.add(Lesson("  ", weekday: 2, start: 0, end: 10))
+    #expect(!ok4)
+    let ok5 = t.add(Lesson("Backwards", weekday: 2, start: 600, end: 500))
+    #expect(!ok5)
+    #expect(t.now(monday9, cal)?.name == "Physics")
+    #expect(t.next(monday9, cal)?.lesson.name == "Maths")
+    #expect(cal.component(.hour, from: t.next(monday9, cal)!.at) == 10)
+    let evening = cal.date(byAdding: .hour, value: 10, to: monday9)!
+    #expect(t.now(evening, cal) == nil)
+    #expect(t.next(evening, cal)?.lesson.name == "Chemistry")
+    #expect(cal.component(.weekday, from: t.next(evening, cal)!.at) == 4)
+    // a week later the first lesson comes round again
+    var one = Timetable([Lesson("Art", weekday: 2, start: 8 * 60, end: 9 * 60)])
+    #expect(one.next(monday9, cal)?.lesson.name == "Art")
+    #expect(cal.dateComponents([.day], from: monday9, to: one.next(monday9, cal)!.at).day == 6)
+    one.remove(one.lessons[0].id)
+    #expect(one.next(monday9, cal) == nil)
+    #expect(t.subjects == ["Physics", "Maths", "Chemistry"])
+    let read = Timetable.lines("Mon 9:00-9:40 Physics\nPazartesi 10.00 - 10.40 Matematik\nÇarşamba 08:30–09:10 Kimya\nnonsense\nFri 10:00-09:00 Wrong")
+    #expect(read.map(\.name) == ["Physics", "Matematik", "Kimya"])
+    #expect(read.map(\.weekday) == [2, 2, 4])
+    #expect(read[2].start == 8 * 60 + 30 && read[2].end == 9 * 60 + 10)
+}
+
+@Test func studyStatsAndSubjects() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func key(_ back: Int) -> String { Focus.day(Calendar.current.date(byAdding: .day, value: -back, to: now)!) }
+    let h = [key(0): 2, key(1): 3, key(2): 1, key(5): 4, key(6): 1, key(7): 1, key(20): 2]
+    let s = StudyStats(history: h, log: [key(0): ["Physics": 2], key(1): ["Maths": 1, "Physics": 1], key(9): ["Chemistry": 5]], now: now)
+    #expect(s.streak == 3 && s.today == 2 && s.week == 11)
+    #expect(s.best == 3)
+    #expect(s.month.count == 28 && s.month.last == 2 && s.month.reduce(0, +) == 14)
+    #expect(s.subjects.map(\.name) == ["Physics", "Maths"] && s.subjects.map(\.rounds) == [3, 1])
+    // no round yet today: the streak still counts until yesterday
+    let y = StudyStats(history: [key(1): 1, key(2): 1], log: [:], now: now)
+    #expect(y.streak == 2 && y.today == 0)
+    #expect(StudyStats(history: [:], log: [:], now: now).streak == 0)
+    // a finished round goes to its subject
+    var f = Focus(focus: 1, now: now)
+    f.subject = "Physics"
+    f.start(now: now)
+    _ = f.tick(now: now.addingTimeInterval(61), continuing: false)
+    #expect(f.log[Focus.day(now)]?["Physics"] == 1)
+}
+
+@Test func readyDecks() {
+    var fronts = Set<String>()
+    for d in ReadyDeck.all {
+        #expect(d.cards.count >= 8, "\(d.id)")
+        for c in d.cards {
+            #expect(!c.front.isEmpty && !c.back.isEmpty)
+            #expect(fronts.insert(d.subject + c.front).inserted, "\(c.front) twice")
+        }
+    }
+    var deck = Deck()
+    let now = Date()
+    let n = deck.add(ReadyDeck.all[0], now: now)
+    #expect(n == ReadyDeck.all[0].cards.count)
+    let again = deck.add(ReadyDeck.all[0], now: now)
+    #expect(again == 0)          // not twice
+    #expect(deck.subjects == ["Physics"])
+}

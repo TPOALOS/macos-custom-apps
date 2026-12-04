@@ -6,9 +6,9 @@ import SwiftUI
 
 /// Small widgets on the desktop: above the wallpaper, below the icons and every window.
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case clock, calendar, world, note, battery, system, countdown, progress
+    case clock, calendar, lessons, world, note, study, countdown, battery, system, progress
     var id: String { rawValue }
-    var title: String { ["clock": "Clock", "calendar": "Calendar", "world": "World Clock", "note": "Note", "battery": "Battery", "system": "This Mac", "countdown": "Countdown", "progress": "Day, Week, Year"][rawValue]! }
+    var title: String { ["clock": "Clock", "calendar": "Calendar", "world": "World Clock", "note": "Note", "battery": "Battery", "system": "This Mac", "countdown": "Countdown", "progress": "Day, Week, Year", "lessons": "Lessons", "study": "Study Rounds"][rawValue]! }
     func size(_ unit: CGFloat) -> CGSize { WidgetLayout.size(rawValue, unit) }
 }
 
@@ -29,6 +29,8 @@ final class DeskModel: ObservableObject {
     @Published var countdownTitle = "Exams"
     @Published var countdown: Date?
     @Published var zones = ["Europe/London", "America/New_York"]
+    @Published var timetable = Timetable()
+    @Published var stats: StudyStats?
 
     var card: CardStyle { CardStyle(rawValue: style) ?? look.card }
     /// Letters in the typeface of the look.
@@ -52,10 +54,21 @@ final class DeskModel: ObservableObject {
         now = Date()
         guard now.timeIntervalSince(last) >= 5 else { return }      // the rest changes slowly
         last = now
+        refreshStudy()
         battery = readBattery()
         cpu = readCPU()
         memory = readMemory()
         diskFree = (try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? 0
+    }
+
+    /// The lessons from Timetable and the rounds from StudyPal, in their own settings.
+    func refreshStudy() {
+        let t = Timetable.shared
+        if t != timetable { timetable = t }
+        if let pal = Part.all.first(where: { $0.id == "studypal" })?.store {
+            let s = StudyStats(history: pal.dictionary(forKey: "history") as? [String: Int] ?? [:], log: pal.dictionary(forKey: "log") as? [String: [String: Int]] ?? [:], now: now)
+            if s != stats { stats = s }
+        }
     }
 
     private func readBattery() -> (Int, Bool, Int?)? {
@@ -218,6 +231,72 @@ struct BatteryWidget: View {
     }
 }
 
+/// The lesson now, how far it has gone, and the next one.
+struct LessonsWidget: View {
+    @ObservedObject var model: DeskModel
+    var body: some View {
+        let t = model.timetable, cal = Calendar.current
+        WidgetCard(model) {
+            VStack(alignment: .leading, spacing: 4 * model.scale) {
+                if let l = t.now(model.now) {
+                    let minute = cal.component(.hour, from: model.now) * 60 + cal.component(.minute, from: model.now)
+                    let done = Double(minute - l.start) / Double(max(1, l.end - l.start))
+                    Text("Now").font(model.font(12, .semibold)).foregroundStyle(model.first)
+                    Text(l.name).font(model.font(24, .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(model.first.opacity(0.18))
+                            Capsule().fill(LinearGradient(colors: model.blend, startPoint: .leading, endPoint: .trailing)).frame(width: max(4, g.size.width * done))
+                        }
+                    }
+                    .frame(height: 5 * model.scale)
+                    HStack {
+                        Text("until \(Lesson.time(l.end))")
+                        Spacer()
+                        if let n = t.next(model.now), cal.isDate(n.at, inSameDayAs: model.now) { Text("then \(n.lesson.name)").lineLimit(1) }
+                    }
+                    .font(model.font(12)).opacity(0.7)
+                } else if let n = t.next(model.now) {
+                    Text(cal.isDate(n.at, inSameDayAs: model.now) ? "Next" : cal.isDateInTomorrow(n.at) ? "Tomorrow" : n.at.formatted(.dateTime.weekday(.wide)))
+                        .font(model.font(12, .semibold)).foregroundStyle(model.first)
+                    Text(n.lesson.name).font(model.font(24, .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                    let mins = Int(n.at.timeIntervalSince(model.now) / 60)
+                    Text("\(Lesson.time(n.lesson.start))\u{2013}\(Lesson.time(n.lesson.end))" + (mins < 120 ? " \u{B7} in \(max(1, mins)) min" : ""))
+                        .font(model.font(13, .medium)).foregroundStyle(model.look.oneColour ? model.ink.opacity(0.65) : model.second)
+                } else {
+                    Image(systemName: "calendar.day.timeline.left").font(.system(size: 22 * model.scale)).foregroundStyle(model.first)
+                    Text("Add your lessons in Timetable").font(model.font(13)).opacity(0.6)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// Rounds of study today and the days in a row.
+struct StudyWidget: View {
+    @ObservedObject var model: DeskModel
+    var body: some View {
+        let s = model.stats
+        WidgetCard(model) {
+            VStack(spacing: 0) {
+                Text("Studied").font(model.font(12, .semibold)).foregroundStyle(model.first)
+                Spacer(minLength: 0)
+                Text("\(s?.today ?? 0)").font(model.font(48, model.numberWeight)).monospacedDigit().lineLimit(1)
+                Text((s?.today ?? 0) == 1 ? "round today" : "rounds today").font(model.font(11)).opacity(0.65)
+                Spacer(minLength: 0)
+                HStack(spacing: 3) {
+                    Image(systemName: "flame.fill").font(.system(size: 10 * model.scale))
+                    Text((s?.streak ?? 0) == 1 ? "1 day" : "\(s?.streak ?? 0) days")
+                }
+                .font(model.font(11, .semibold)).foregroundStyle(model.look.oneColour ? model.first : model.second)
+                .accessibilityLabel("\(s?.streak ?? 0) days in a row")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 /// Two other places on Earth, next to the time here.
 struct WorldWidget: View {
     @ObservedObject var model: DeskModel
@@ -363,7 +442,7 @@ final class WidgetPanel: NSPanel {
 @MainActor
 final class WidgetsFeature: NSObject, Feature {
     let name = "Widgets"
-    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "world": false, "note": false, "countdown": false, "progress": false,
+    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "world": false, "note": false, "countdown": false, "progress": false, "lessons": false, "study": false,
                                           "note.text": "", "countdown.title": "Exams", "world.a": "Europe/London", "world.b": "America/New_York", "style": "look", "scale": 1.0, "arrange": false, "place": "look"]
     private let store: Store
     private let observers = Observers()
@@ -402,6 +481,7 @@ final class WidgetsFeature: NSObject, Feature {
     private var place: String { store.string(forKey: "place") ?? "look" }
 
     private func apply() {
+        model.refreshStudy()
         model.look = Look.find(UserDefaults.standard.string(forKey: "desk.look") ?? "") ?? Look.all[0]
         model.style = store.string(forKey: "style") ?? "look"
         model.note = store.string(forKey: "note.text") ?? ""
@@ -466,6 +546,8 @@ final class WidgetsFeature: NSObject, Feature {
         case .note: view = AnyView(NoteWidget(model: model))
         case .countdown: view = AnyView(CountdownWidget(model: model))
         case .progress: view = AnyView(ProgressWidget(model: model))
+        case .lessons: view = AnyView(LessonsWidget(model: model))
+        case .study: view = AnyView(StudyWidget(model: model))
         }
         let host = NSHostingView(rootView: view)
         host.frame = box.bounds
@@ -525,6 +607,8 @@ struct WidgetsSettings: View {
     @AppStorage("note") private var note = false
     @AppStorage("countdown") private var countdown = false
     @AppStorage("progress") private var progress = false
+    @AppStorage("lessons") private var lessons = false
+    @AppStorage("study") private var study = false
     @AppStorage("note.text") private var noteText = ""
     @AppStorage("countdown.title") private var countdownTitle = "Exams"
     @AppStorage("countdown.date") private var countdownDate = 0.0
@@ -548,6 +632,8 @@ struct WidgetsSettings: View {
             Toggle("Battery", isOn: $battery)
             Toggle("Processor, memory and disk", isOn: $system)
             Toggle("Day, week and year", isOn: $progress)
+            Toggle(isOn: $lessons) { Text("Lessons"); Text("The lesson now and the next one, from Timetable") }
+            Toggle(isOn: $study) { Text("Study rounds"); Text("Rounds of StudyPal today, and the days in a row") }
             Toggle("World clock", isOn: $world)
             if world {
                 zonePicker("First city", $zoneA)

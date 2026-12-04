@@ -193,9 +193,9 @@ public enum Spot: String, CaseIterable, Sendable {
 /// The widgets on a grid of square units, so they are always in proportion to each other and to the screen.
 public enum WidgetLayout {
     /// Width and height in units.
-    public static let units: [String: (w: Int, h: Int)] = ["clock": (2, 1), "calendar": (2, 2), "world": (2, 1), "note": (2, 1),
-                                                          "battery": (1, 1), "system": (1, 1), "countdown": (1, 1), "progress": (1, 1)]
-    public static let order = ["clock", "calendar", "world", "note", "battery", "system", "countdown", "progress"]
+    public static let units: [String: (w: Int, h: Int)] = ["clock": (2, 1), "calendar": (2, 2), "lessons": (2, 1), "world": (2, 1), "note": (2, 1),
+                                                          "battery": (1, 1), "system": (1, 1), "study": (1, 1), "countdown": (1, 1), "progress": (1, 1)]
+    public static let order = ["clock", "calendar", "lessons", "world", "note", "study", "countdown", "battery", "system", "progress"]
 
     /// One unit: about an eighth of the screen, larger or smaller as chosen.
     public static func unit(_ screen: CGRect, size: Double = 1) -> CGFloat {
@@ -261,7 +261,9 @@ public enum WidgetLayout {
                 if !rows[rows.count - 1].isEmpty, used + b.w > room { rows.append([]) }
                 rows[rows.count - 1].append(b)
             }
-            var line = spot == .centre ? screen.maxY - (screen.height * 0.16).rounded() : screen.minY + margin
+            // the rows together must fit: the middle ones move up, the bottom ones stay on the bottom
+            let total = rows.filter { !$0.isEmpty }.map { $0.map(\.h).max()! }.reduce(0) { $0 + $1 + g } - g
+            var line = spot == .centre ? min(screen.maxY - margin, max(screen.maxY - (screen.height * 0.16).rounded(), screen.minY + margin + total)) : screen.minY + margin
             for row in rows where !row.isEmpty {
                 let width = row.reduce(0) { $0 + $1.w } + CGFloat(row.count - 1) * g
                 let height = row.map(\.h).max()!

@@ -20,6 +20,10 @@ public struct Focus: Equatable, Sendable {
     public private(set) var day: String
     /// Rounds of focus by day, for the last weeks.
     public private(set) var history: [String: Int] = [:]
+    /// Rounds by day and by subject.
+    public private(set) var log: [String: [String: Int]] = [:]
+    /// What the rounds are for; empty for nothing in particular.
+    public var subject = ""
 
     public init(focus: Double = 25, short: Double = 5, long: Double = 15, longAfter: Int = 4, now: Date) {
         minutes = [.focus: focus, .short: short, .long: long]
@@ -32,8 +36,9 @@ public struct Focus: Equatable, Sendable {
         return "\(c.year!)-\(c.month!)-\(c.day!)"
     }
 
-    public mutating func restore(done: Int, day: String, now: Date, history: [String: Int] = [:]) {
+    public mutating func restore(done: Int, day: String, now: Date, history: [String: Int] = [:], log: [String: [String: Int]] = [:]) {
         self.history = history.filter { $0.value > 0 }
+        self.log = log.mapValues { $0.filter { $0.value > 0 } }.filter { !$0.value.isEmpty }
         if day == Self.day(now) { (self.done, self.day) = (max(0, done), day) }
     }
 
@@ -89,7 +94,10 @@ public struct Focus: Equatable, Sendable {
         if k == .focus {
             done += 1
             history[day, default: 0] += 1
-            if history.count > 60 { history = history.filter { Self.age($0.key, now) < 60 } }        // two months are enough
+            let s = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !s.isEmpty { log[day, default: [:]][s, default: 0] += 1 }
+            if history.count > 75 { history = history.filter { Self.age($0.key, now) < 75 } }        // ten weeks are enough
+            if log.count > 75 { log = log.filter { Self.age($0.key, now) < 75 } }
         }
         state = .waiting(n)
         return k

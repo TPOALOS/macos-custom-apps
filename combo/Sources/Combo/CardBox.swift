@@ -49,6 +49,20 @@ final class CardModel: ObservableObject {
         return ok
     }
 
+    /// -> how many cards were new.
+    func add(_ ready: ReadyDeck) -> Int {
+        let n = deck.add(ready, now: Date())
+        if n > 0 { save() }
+        objectWillChange.send()
+        return n
+    }
+
+    /// How many cards of a ready deck are in the box already.
+    func has(_ ready: ReadyDeck) -> Int {
+        let have = Set(deck.cards.map { $0.subject.lowercased() + "\u{1F}" + $0.front.lowercased() })
+        return ready.cards.filter { have.contains(ready.subject.lowercased() + "\u{1F}" + $0.front.lowercased()) }.count
+    }
+
     func copyAll() -> Int {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(deck.text(subject: subject), forType: .string)
@@ -240,7 +254,7 @@ final class CardBoxFeature: NSObject, Feature {
         menu.addItem(Agent.item("\(model.dueCount) to learn now, \(model.deck.cards.count) in all", nil, nil))
     }
 
-    var settings: AnyView { AnyView(CardBoxSettings(hotKey: hotKey).defaultAppStorage(store.defaults)) }
+    var settings: AnyView { AnyView(CardBoxSettings(hotKey: hotKey, model: model, open: { [weak self] in self?.toggle() }).defaultAppStorage(store.defaults)) }
 
     func toggle() {
         if let panel, panel.isVisible { panel.orderOut(nil); return }
@@ -257,7 +271,43 @@ final class CardBoxFeature: NSObject, Feature {
 
 struct CardBoxSettings: View {
     let hotKey: HotKey
+    @ObservedObject var model: CardModel
+    let open: () -> Void
+    @State private var note: String?
+
     var body: some View {
+        Section {
+            ForEach(ReadyDeck.all) { d in
+                let have = model.has(d)
+                HStack(spacing: 10) {
+                    Image(systemName: d.symbol).foregroundStyle(.tint).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(d.title)
+                        Text("\(d.subject) \u{B7} \(d.cards.count) cards").font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if have == d.cards.count {
+                        Label("In the box", systemImage: "checkmark").labelStyle(.titleAndIcon).font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        Button(have == 0 ? "Add" : "Add \(d.cards.count - have) More") {
+                            let n = model.add(d)
+                            note = "\(n) cards of \(d.title) added. They are ready to learn."
+                        }
+                    }
+                }
+            }
+            if let note {
+                HStack {
+                    Text(note).font(.callout).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Learn Now", action: open)
+                }
+            }
+        } header: {
+            Text("Ready-made cards")
+        } footer: {
+            Text("Formulas that physics and maths courses keep coming back to. They become your own cards: change or remove any of them.").foregroundStyle(.secondary)
+        }
         Section("Cards") {
             ShortcutRow("Show and hide", hotKey)
             Text("A card you know comes back after 1, 3, 7 and then 16 days; one you do not know comes again at once. Space shows the answer, 1 and 2 answer. Click a card under Cards to change it. Cards are kept on this Mac.")

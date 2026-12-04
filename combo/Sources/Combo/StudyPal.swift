@@ -96,7 +96,7 @@ final class GrabView: NSView {
 @MainActor
 final class StudyPalFeature: NSObject, Feature {
     let name = "StudyPal"
-    static let standard: [String: Any] = ["focus": 25, "short": 5, "long": 15, "longAfter": 4, "friend": "pip", "size": 64.0, "continue": false, "shown": true]
+    static let standard: [String: Any] = ["focus": 25, "short": 5, "long": 15, "longAfter": 4, "friend": "pip", "size": 64.0, "continue": false, "shown": true, "subject": "", "calm": false, "calm.hide": [String](), "calm.start": "", "calm.end": ""]
     private let store: Store
     private let model: PalModel
     private let observers = Observers()
@@ -105,6 +105,9 @@ final class StudyPalFeature: NSObject, Feature {
     private var timer: Timer?
     private var nextBlink = Date()
     private var hush: DispatchWorkItem?
+    /// Apps that focus mode hid, to show again when the round ends.
+    private var hidden: [pid_t] = []
+    private var focusing = false
 
     init(store: UserDefaults) {
         self.store = Store(store, Self.standard)
@@ -114,7 +117,9 @@ final class StudyPalFeature: NSObject, Feature {
     func start() {
         apply()
         let history = (store.defaults.dictionary(forKey: "history") as? [String: Int]) ?? [:]
-        model.focus.restore(done: store.integer(forKey: "done"), day: store.string(forKey: "day") ?? "", now: Date(), history: history)
+        let log = (store.defaults.dictionary(forKey: "log") as? [String: [String: Int]]) ?? [:]
+        model.focus.restore(done: store.integer(forKey: "done"), day: store.string(forKey: "day") ?? "", now: Date(), history: history, log: log)
+        model.focus.subject = store.string(forKey: "subject") ?? ""
         hotKey = HotKey(in: store.defaults, standard: Shortcut(key: kVK_ANSI_P, modifiers: controlKey | optionKey), press: { [weak self] in self?.startOrPause() })
         observers.settings { [weak self] in self?.apply() }
         let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
@@ -125,6 +130,7 @@ final class StudyPalFeature: NSObject, Feature {
     }
 
     func stop() {
+        calm(false)
         observers.removeAll()
         timer?.invalidate()
         hotKey.remove()
@@ -133,11 +139,14 @@ final class StudyPalFeature: NSObject, Feature {
     }
 
     private func apply() {
+        let subject = store.string(forKey: "subject") ?? ""
+        if model.focus.subject != subject { model.focus.subject = subject }
         let f = model.focus
         var n = Focus(focus: Double(store.integer(forKey: "focus")), short: Double(store.integer(forKey: "short")), long: Double(store.integer(forKey: "long")),
                       longAfter: store.integer(forKey: "longAfter"), now: Date())
         guard n.minutes != f.minutes || n.longAfter != f.longAfter else { return }
-        n.restore(done: f.done, day: f.day, now: Date(), history: f.history)
+        n.restore(done: f.done, day: f.day, now: Date(), history: f.history, log: f.log)
+        n.subject = f.subject
         if case .running(let k, _) = f.state { n.start(k, now: Date()) }        // a changed length counts from now
         model.focus = n
     }
@@ -227,6 +236,9 @@ final class StudyPalFeature: NSObject, Feature {
         model.now = now
         if let ended = model.focus.tick(now: now, continuing: store.bool(forKey: "continue")) { finished(ended) }
         save()
+        var on = false
+        if case .running(.focus, _) = model.focus.state { on = true }
+        if on != focusing { calm(on) }
         if now >= nextBlink, panel?.isVisible == true {
             // a blink now and then; not while sleeping
             nextBlink = now.addingTimeInterval(.random(in: 2.5...6))
@@ -239,6 +251,36 @@ final class StudyPalFeature: NSObject, Feature {
         if store.integer(forKey: "done") != model.focus.done { store.set(model.focus.done, forKey: "done") }
         if store.string(forKey: "day") != model.focus.day { store.set(model.focus.day, forKey: "day") }
         if (store.defaults.dictionary(forKey: "history") as? [String: Int]) ?? [:] != model.focus.history { store.set(model.focus.history, forKey: "history") }
+        if (store.defaults.dictionary(forKey: "log") as? [String: [String: Int]]) ?? [:] != model.focus.log { store.set(model.focus.log, forKey: "log") }
+    }
+
+    /// Focus mode: while a round of focus runs, the chosen apps are hidden, and a shortcut of the Shortcuts app may run,
+    /// for example one that turns on a Focus of macOS. When the round ends or pauses, the apps come back.
+    private func calm(_ on: Bool) {
+        guard on != focusing else { return }
+        focusing = on
+        guard store.bool(forKey: "calm") || !on else { return }
+        if on {
+            let ids = Set(store.defaults.stringArray(forKey: "calm.hide") ?? [])
+            hidden = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier.map(ids.contains) == true && !$0.isHidden && $0.activationPolicy == .regular }
+                .compactMap { $0.hide() ? $0.processIdentifier : nil }
+            runShortcut(store.string(forKey: "calm.start") ?? "")
+        } else {
+            for pid in hidden { NSRunningApplication(processIdentifier: pid)?.unhide() }
+            let had = !hidden.isEmpty
+            hidden = []
+            if store.bool(forKey: "calm") || had { runShortcut(store.string(forKey: "calm.end") ?? "") }
+        }
+    }
+
+    /// Through the shortcuts tool of macOS, without a shell.
+    private func runShortcut(_ name: String) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
+        p.arguments = ["run", n]
+        try? p.run()
     }
 
     private func finished(_ k: Focus.Kind) {
@@ -314,10 +356,34 @@ final class StudyPalFeature: NSObject, Feature {
         case .idle: break
         }
         menu.addItem(Agent.item(model.focus.done == 1 ? "1 round today" : "\(model.focus.done) rounds today", nil, nil))
+        let subjects = Self.subjects(store.defaults)
+        if !subjects.isEmpty {
+            let sub = NSMenu()
+            for s in [""] + subjects {
+                let i = ActionItem(s.isEmpty ? "Nothing in Particular" : s) { [weak self] in self?.store.set(s, forKey: "subject") }
+                i.state = model.focus.subject == s ? .on : .off
+                sub.addItem(i)
+            }
+            let item = NSMenuItem(title: "Studying: " + (model.focus.subject.isEmpty ? "anything" : model.focus.subject), action: nil, keyEquivalent: "")
+            item.submenu = sub
+            menu.addItem(item)
+        }
         if panel?.isVisible != true { menu.addItem(ActionItem("Show \(friendName)") { [weak self] in self?.show() }) }
     }
 
-    var settings: AnyView { AnyView(StudyPalSettings(hotKey: hotKey, store: store.defaults, week: model.focus.week(now: Date())).defaultAppStorage(store.defaults)) }
+    /// The lessons of Timetable, then what was studied before.
+    static func subjects(_ d: UserDefaults) -> [String] {
+        var seen = Set<String>(), out: [String] = []
+        let logged = ((d.dictionary(forKey: "log") as? [String: [String: Int]]) ?? [:]).values.flatMap(\.keys).sorted()
+        for s in Timetable.shared.subjects + logged where seen.insert(s.lowercased()).inserted { out.append(s) }
+        return out
+    }
+
+    var settings: AnyView {
+        let f = model.focus
+        return AnyView(StudyPalSettings(hotKey: hotKey, store: store.defaults, week: f.week(now: Date()), stats: StudyStats(history: f.history, log: f.log, now: Date()),
+                                        subjects: Self.subjects(store.defaults)).defaultAppStorage(store.defaults))
+    }
 }
 
 struct StudyPalSettings: View {
@@ -331,6 +397,14 @@ struct StudyPalSettings: View {
     @AppStorage("continue") private var continuing = false
     let store: UserDefaults
     var week: [(day: Date, rounds: Int)] = []
+    var stats: StudyStats?
+    var subjects: [String] = []
+    @AppStorage("subject") private var subject = ""
+    @AppStorage("calm") private var calmOn = false
+    @AppStorage("calm.start") private var calmStart = ""
+    @AppStorage("calm.end") private var calmEnd = ""
+    @State private var hide: [String] = []
+    @State private var other = ""
     @State private var more = false
     @State private var colourID = ""
 
@@ -364,13 +438,42 @@ struct StudyPalSettings: View {
                 Picker("After", selection: $longAfter) { ForEach([2, 3, 4, 5, 6], id: \.self) { Text("\($0) rounds").tag($0) } }
                 Toggle("Start the next round by itself", isOn: $continuing)
             }
-            if !week.isEmpty { Week(days: week) }
         } header: {
             Text("Study timer")
         } footer: {
             Text("You study for \(focus) minutes, then rest for \(short). After \(longAfter) rounds you get a longer rest of \(long) minutes. \(friend.name) reads while you study, sleeps while you rest and is glad when a round is done. No sound.")
                 .foregroundStyle(.secondary)
         }
+        Section {
+            Picker("Studying", selection: $subject) {
+                Text("Nothing in particular").tag("")
+                ForEach(subjects + (subject.isEmpty || subjects.contains(subject) ? [] : [subject]), id: \.self) { Text($0).tag($0) }
+            }
+            HStack {
+                TextField("Another subject", text: $other, prompt: Text("Another subject")).onSubmit { if !other.trimmingCharacters(in: .whitespaces).isEmpty { subject = other.trimmingCharacters(in: .whitespaces); other = "" } }
+                Button("Use") { subject = other.trimmingCharacters(in: .whitespaces); other = "" }.disabled(other.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            if let stats { StatsView(stats: stats) }
+            if !week.isEmpty { Week(days: week) }
+        } header: {
+            Text("What you study")
+        } footer: {
+            Text("Each round of focus counts for the subject chosen here. The lessons of Timetable are offered first.").foregroundStyle(.secondary)
+        }
+        Section {
+            Toggle(isOn: $calmOn) { Text("Focus mode"); Text("While a round of focus runs, the apps below are hidden; they come back when it ends or pauses") }
+            if calmOn {
+                AppChooser(chosen: $hide)
+                TextField("Run a shortcut at the start", text: $calmStart, prompt: Text("Name in the Shortcuts app, if you like"))
+                TextField("Run a shortcut at the end", text: $calmEnd, prompt: Text("Name in the Shortcuts app, if you like"))
+            }
+        } header: {
+            Text("Focus mode")
+        } footer: {
+            Text("A shortcut can turn on a Focus of macOS, such as Do Not Disturb: make one in the Shortcuts app with \u{201C}Set Focus\u{201D} and give its name here.").foregroundStyle(.secondary)
+        }
+        .onAppear { hide = store.stringArray(forKey: "calm.hide") ?? [] }
+        .onChange(of: hide) { store.set(hide, forKey: "calm.hide") }
     }
 
     private func set(_ id: String) {
@@ -448,5 +551,107 @@ struct Week: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(days.map { "\($0.day.formatted(.dateTime.weekday(.wide))): \($0.rounds)" }.joined(separator: ", "))
+    }
+}
+
+/// Days in a row, the week, the last four weeks and the subjects.
+struct StatsView: View {
+    let stats: StudyStats
+    func tile(_ value: String, _ label: String, _ symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(label, systemImage: symbol).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title3.weight(.semibold)).monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                tile(stats.streak == 1 ? "1 day" : "\(stats.streak) days", "In a row", "flame")
+                tile(stats.best == 1 ? "1 day" : "\(stats.best) days", "Longest", "trophy")
+                tile("\(stats.week)", "This week", "calendar")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Last four weeks").font(.caption).foregroundStyle(.secondary)
+                let most = max(1, stats.month.max() ?? 1)
+                HStack(spacing: 3) {
+                    ForEach(Array(stats.month.enumerated()), id: \.offset) { _, n in
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(n == 0 ? AnyShapeStyle(Color.primary.opacity(0.07)) : AnyShapeStyle(.tint.opacity(0.3 + 0.7 * Double(n) / Double(most))))
+                            .frame(height: 16)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Rounds on each of the last 28 days: " + stats.month.map(String.init).joined(separator: ", "))
+            }
+            if !stats.subjects.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("This week by subject").font(.caption).foregroundStyle(.secondary)
+                    let most = stats.subjects.first!.rounds
+                    ForEach(stats.subjects, id: \.name) { s in
+                        HStack(spacing: 8) {
+                            Text(s.name).frame(width: 110, alignment: .leading).lineLimit(1)
+                            GeometryReader { g in
+                                Capsule().fill(.tint).frame(width: max(6, g.size.width * Double(s.rounds) / Double(most)))
+                            }
+                            .frame(height: 6)
+                            Text("\(s.rounds)").monospacedDigit().foregroundStyle(.secondary).frame(width: 28, alignment: .trailing)
+                        }
+                        .font(.callout)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Apps to hide while focusing: the ones open now, and the ones chosen before.
+struct AppChooser: View {
+    @Binding var chosen: [String]
+    struct App: Identifiable { let id: String; let name: String; let icon: NSImage? }
+
+    var apps: [App] {
+        var list: [String: App] = [:]
+        for a in NSWorkspace.shared.runningApplications where a.activationPolicy == .regular {
+            guard let id = a.bundleIdentifier, id != Bundle.main.bundleIdentifier, !id.hasPrefix("com.apple.finder") else { continue }
+            list[id] = App(id: id, name: a.localizedName ?? id, icon: a.icon)
+        }
+        for id in chosen where list[id] == nil {
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+            list[id] = App(id: id, name: url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? id,
+                           icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) })
+        }
+        return list.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    var body: some View {
+        let all = apps
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Hide while focusing").font(.callout)
+            if all.isEmpty { Text("Open the apps that distract you, and they appear here.").font(.callout).foregroundStyle(.secondary) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], spacing: 6) {
+                ForEach(all) { a in
+                    let on = chosen.contains(a.id)
+                    Button { if on { chosen.removeAll { $0 == a.id } } else { chosen.append(a.id) } } label: {
+                        HStack(spacing: 6) {
+                            if let i = a.icon { Image(nsImage: i).resizable().frame(width: 18, height: 18) }
+                            Text(a.name).lineLimit(1)
+                            Spacer(minLength: 0)
+                            Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(on ? 0.08 : 0.03)))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(a.name)
+                    .accessibilityValue(on ? "Hidden while focusing" : "Stays")
+                }
+            }
+        }
     }
 }
