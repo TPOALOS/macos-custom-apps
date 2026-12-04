@@ -264,3 +264,47 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
     let text = d.text()
     #expect(text == "Newton 2 | F = m a\ntwo lines | b" && Deck.lines(text).count == 2 && d.text(subject: "Physics") == "Newton 2 | F = m a")
 }
+
+// MARK: Looks
+
+@Test func everyLookIsReadable() {
+    #expect(Set(Look.all.map(\.id)).count == Look.all.count)
+    for l in Look.all {
+        #expect(l.text.contrast(l.background) >= 7, "\(l.id) text")
+        let a = l.ansi
+        #expect(a.count == 16, "\(l.id)")
+        for i in 1...6 { #expect(a[i].contrast(l.background) >= 3.5, "\(l.id) colour \(i)") }
+        for i in 9...14 { #expect(a[i].contrast(l.background) >= 4.5, "\(l.id) bright colour \(i)") }
+        #expect(a[8].contrast(l.background) >= 3, "\(l.id) grey")
+        #expect((-1...6).contains(l.systemAccent))
+    }
+}
+
+@Test func coloursAreRight() {
+    #expect(RGB(hex: 0x7AA2F7).hex == "#7AA2F7")
+    #expect(abs(RGB.white.contrast(.black) - 21) < 1e-9)
+    let red = RGB(h: 0, s: 1, l: 0.5)
+    #expect(red.hex == "#FF0000")
+    let back = RGB(hex: 0x3A6EA5).hsl
+    #expect(RGB(h: back.h, s: back.s, l: back.l).hex == "#3A6EA5")
+}
+
+@Test func theSameWallpaperEveryTime() {
+    var a = Seeded("midnight-orbs"), b = Seeded("midnight-orbs"), c = Seeded("ocean-orbs")
+    let x = (0..<5).map { _ in a.next() }, y = (0..<5).map { _ in b.next() }, z = (0..<5).map { _ in c.next() }
+    #expect(x == y && x != z)
+}
+
+@Test func theFirstStateIsKept() throws {
+    var first = Before()
+    first.dark = false
+    first.accent = .init(nil)
+    var later = Before()
+    later.dark = true
+    later.accent = .init(4)
+    later.terminal = ["Basic", "Basic"]
+    let m = first.merged(with: later)
+    #expect(m.dark == false && m.accent == .init(nil) && m.terminal == ["Basic", "Basic"])
+    let again = try JSONDecoder().decode(Before.self, from: JSONEncoder().encode(m))
+    #expect(again == m)
+}

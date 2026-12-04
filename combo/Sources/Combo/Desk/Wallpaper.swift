@@ -1,0 +1,109 @@
+import AppKit
+import ComboCore
+
+/// Draws the wallpapers of the looks. Everything is made here, in the size of the screen: no files are downloaded.
+enum Wallpaper {
+    static func cg(_ c: RGB, _ a: Double = 1) -> CGColor { CGColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: a) }
+
+    static func render(_ look: Look, _ pattern: Backdrop, width: Int, height: Int) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let W = CGFloat(width), H = CGFloat(height), u = min(W, H)
+        var rnd = Seeded(look.id + "-" + pattern.rawValue)
+        func r(_ lo: CGFloat, _ hi: CGFloat) -> CGFloat { lo + (hi - lo) * CGFloat(Double(rnd.next() % 1_000_000) / 1_000_000) }
+
+        // the sky: top to bottom
+        let sky = CGGradient(colorsSpace: space, colors: look.sky.map { cg($0) } as CFArray, locations: nil)!
+        c.drawLinearGradient(sky, start: CGPoint(x: 0, y: H), end: CGPoint(x: W * 0.15, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+
+        func glow(_ at: CGPoint, _ radius: CGFloat, _ colour: RGB, _ alpha: Double) {
+            let g = CGGradient(colorsSpace: space, colors: [cg(colour, alpha), cg(colour, alpha * 0.45), cg(colour, 0)] as CFArray, locations: [0, 0.45, 1])!
+            c.drawRadialGradient(g, startCenter: at, startRadius: 0, endCenter: at, endRadius: radius, options: [])
+        }
+        let soft = look.dark ? 1.0 : 0.6
+        switch pattern {
+        case .plain:
+            break
+        case .glow:
+            glow(CGPoint(x: W * r(0.62, 0.82), y: H * r(0.55, 0.75)), u * 0.9, look.accent, 0.22 * soft)
+            glow(CGPoint(x: W * r(0.08, 0.3), y: H * r(0.1, 0.3)), u * 0.7, look.accent.mix(look.sky[0], 0.4), 0.12 * soft)
+        case .orbs:
+            let hue = look.accent.hsl
+            for i in 0..<6 {
+                var shifted = RGB(h: (hue.h + Double(i) * 18 - 45 + 360).truncatingRemainder(dividingBy: 360), s: min(0.75, hue.s), l: hue.l)
+                if !look.dark { shifted = shifted.mix(.white, 0.35) }     // light looks keep light orbs, not grey stains
+                glow(CGPoint(x: W * r(0.05, 0.95), y: H * r(0.05, 0.95)), u * r(0.25, 0.55), shifted, r(0.10, 0.22) * soft)
+            }
+        case .waves:
+            glow(CGPoint(x: W * 0.75, y: H * 0.8), u * 0.8, look.accent, 0.10 * soft)
+            for i in 0..<5 {
+                let t = CGFloat(i) / 4
+                let base = H * (0.42 - 0.085 * t), amp = H * r(0.04, 0.08), phase = r(0, .pi * 2), k = r(1.2, 2.2)
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: 0, y: 0))
+                p.addLine(to: CGPoint(x: 0, y: base))
+                let steps = 64
+                for s in 0...steps {
+                    let x = W * CGFloat(s) / CGFloat(steps)
+                    p.addLine(to: CGPoint(x: x, y: base + amp * sin(phase + k * .pi * 2 * x / W) + amp * 0.35 * sin(phase * 1.7 + 2.3 * k * .pi * 2 * x / W)))
+                }
+                p.addLine(to: CGPoint(x: W, y: 0))
+                p.closeSubpath()
+                let colour = look.sky.last!.mix(look.accent, 0.10 + 0.07 * Double(t)).mix(look.dark ? .black : .white, 0.10 * Double(t))
+                c.addPath(p)
+                c.setFillColor(cg(colour, 0.55 + 0.1 * Double(t)))
+                c.fillPath()
+            }
+        case .lines:
+            glow(CGPoint(x: W * 0.3, y: H * 0.65), u * 0.9, look.accent, 0.08 * soft)
+            // lines of equal height on a gentle, made-up landscape
+            let cx = W * r(0.55, 0.7), cy = H * r(0.4, 0.6)
+            let a1 = r(0, .pi * 2), a2 = r(0, .pi * 2)
+            c.setLineWidth(max(1, u / 900))
+            for level in 1...34 {
+                let base = u * 0.035 * CGFloat(level)
+                let p = CGMutablePath()
+                for s in 0...240 {
+                    let a = CGFloat(s) / 240 * .pi * 2
+                    let rr = base * (1 + 0.16 * sin(3 * a + a1) + 0.08 * sin(5 * a + a2 + CGFloat(level) * 0.05))
+                    let pt = CGPoint(x: cx + rr * cos(a) * 1.25, y: cy + rr * sin(a))
+                    if s == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                }
+                c.addPath(p)
+                c.setStrokeColor(cg(look.accent, (level % 5 == 0 ? 0.22 : 0.11) * soft))
+                c.strokePath()
+            }
+        }
+        // darker edges, then a fine grain against the steps of a gradient
+        let edge = CGGradient(colorsSpace: space, colors: [cg(.black, 0), cg(.black, look.dark ? 0.28 : 0.06)] as CFArray, locations: [0.55, 1])!
+        c.drawRadialGradient(edge, startCenter: CGPoint(x: W / 2, y: H / 2), startRadius: 0, endCenter: CGPoint(x: W / 2, y: H / 2), endRadius: hypot(W, H) / 2, options: [])
+        if let grain = grain(look) { c.draw(grain, in: CGRect(x: 0, y: 0, width: 192, height: 192), byTiling: true) }
+        return c.makeImage()
+    }
+
+    private static func grain(_ look: Look) -> CGImage? {
+        let n = 192
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        var rnd = Seeded("grain")
+        for i in 0..<(n * n) {
+            let v = UInt8(rnd.next() % 256), a: UInt8 = look.dark ? 7 : 5
+            px[i * 4] = UInt8(Int(v) * Int(a) / 255); px[i * 4 + 1] = px[i * 4]; px[i * 4 + 2] = px[i * 4]; px[i * 4 + 3] = a
+        }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: Data(px) as CFData) else { return nil }
+        return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+
+    /// Writes a PNG. -> its URL.
+    static func save(_ image: CGImage, to url: URL) throws {
+        let rep = NSBitmapImageRep(cgImage: image)
+        guard let data = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+    }
+
+    static var folder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Combo/Wallpapers", isDirectory: true)
+    }
+}

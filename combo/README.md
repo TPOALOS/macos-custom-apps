@@ -2,7 +2,7 @@
 
 # Combo
 
-All the apps of this repository in one, and six more: one icon in the menu bar, one window for the settings. Each app can be turned on and off.
+All the apps of this repository in one, and eight more: one icon in the menu bar, one window for the settings. Each app can be turned on and off.
 
 | | | |
 |---|---|---|
@@ -17,6 +17,8 @@ All the apps of this repository in one, and six more: one icon in the menu bar, 
 | | SnapSide | put windows in their place, ⌃⌥ with the arrows and more |
 | | JotPad | a note that is always at hand, ⌃⌥N |
 | | BreakTime | reminds of breaks, without a sound; off until you turn it on |
+| | Looks | ready-made looks for the whole Mac: wallpaper, dark or light mode, accent and Terminal colours, with Undo |
+| | Widgets | a clock, a calendar, the battery and the load of the Mac, on the desktop |
 | | StudyPal | a study timer with a little friend on the screen: Pip the sprout, Mochi the cat or Hana, ⌃⌥P |
 | | MathPad | a calculator for maths and physics, with the constants of physics, ⌃⌥M |
 | | CardBox | cards to learn, which come back after 1, 3, 7 and 16 days, ⌃⌥F |
@@ -30,8 +32,11 @@ The menu has one line for each kind of app: Study, Typing and Text, Screen and W
 Quit the single apps before you use Combo, or both will answer to the same shortcuts. Combo keeps its own settings, and asks for a permission
 when the app that needs it is used. What each app may see and do is in its own README.
 
-The last six are only in Combo. SnapSide needs the Accessibility permission to move the windows of other apps. JotPad keeps its note in
+The last eight are only in Combo. SnapSide needs the Accessibility permission to move the windows of other apps. JotPad keeps its note in
 the settings of Combo, on this Mac and not encrypted. BreakTime looks only at how long nothing was pressed or moved.
-MathPad and CardBox keep their history and cards in the settings of Combo, on this Mac. StudyPal counts the rounds of the day and makes no sound. None of them uses the network.
+MathPad and CardBox keep their history and cards in the settings of Combo, on this Mac. Looks draws its wallpapers itself, for the size
+of each screen, and writes them to ~/Library/Application Support/Combo; it changes only settings that System Settings also changes,
+keeps how they were, and Undo puts them back. Dark mode goes through System Events, which macOS asks about once. It does not change
+the icons of other apps: that would alter their bundles. StudyPal counts the rounds of the day and makes no sound. None of them uses the network.
 
 MIT licensed.
