@@ -59,7 +59,7 @@ struct Part: Identifiable {
         Part(id: "looks", name: "Looks", summary: "Ready-made looks for the whole Mac", symbol: "paintbrush", group: .desk,
              how: "Choose a look and press Apply: the wallpaper, dark or light mode, the accent of macOS, the Terminal and the folders on the desktop change together, and the widgets and Combo follow it. Undo brings everything back.") { LooksFeature(store: $0) },
         Part(id: "widgets", name: "Widgets", summary: "A clock, a calendar and more on the desktop", symbol: "square.grid.2x2", group: .desk,
-             how: "Small cards on the wallpaper, under every window. Turn on the ones you want; Arrange lets you drag them.") { WidgetsFeature(store: $0) },
+             how: "Small cards on the wallpaper, under every window: a clock, a calendar, two other cities, a note, a countdown, the day, week and year, the battery and the load of the Mac. Turn on the ones you want; they line up by themselves in the style of the look.") { WidgetsFeature(store: $0) },
         Part(id: "breaktime", name: "BreakTime", summary: "Reminds of breaks, without a sound", symbol: "eyes", group: .study, how: "Reminds you now and then to look away from the screen for a moment.", standard: false) { BreakTimeFeature(store: $0) },
     ]
 }

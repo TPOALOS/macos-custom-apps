@@ -48,6 +48,18 @@ public struct RGB: Codable, Hashable, Sendable {
     }
 
     public static let white = RGB(1, 1, 1), black = RGB(0, 0, 0)
+
+    /// The nearest of the 256 colours every terminal knows: Terminal draws no others.
+    public var xterm256: Int {
+        let steps: [Double] = [0, 95, 135, 175, 215, 255].map { $0 / 255 }
+        func near(_ v: Double) -> Int { steps.indices.min { abs(steps[$0] - v) < abs(steps[$1] - v) }! }
+        let (ri, gi, bi) = (near(r), near(g), near(b))
+        let cube = RGB(steps[ri], steps[gi], steps[bi])
+        let level = Swift.max(0, Swift.min(23, Int((((r + g + b) / 3 * 255) - 8) / 10 + 0.5)))
+        let grey = RGB(Double(8 + level * 10) / 255, Double(8 + level * 10) / 255, Double(8 + level * 10) / 255)
+        func distance(_ o: RGB) -> Double { pow(o.r - r, 2) + pow(o.g - g, 2) + pow(o.b - b, 2) }
+        return distance(grey) < distance(cube) ? 232 + level : 16 + 36 * ri + 6 * gi + bi
+    }
 }
 
 /// The letters of the widgets.
@@ -138,16 +150,36 @@ public struct Look: Identifiable, Sendable {
         Look("sunset", "Sunset", dark: true, sky: [0x2D1B3D, 0x120A1C], accent: 0xFF9E64, second: 0xF7768E, systemAccent: 1, type: .rounded, card: .glass, weight: 1, backdrop: .glow),
         Look("ember", "Ember", dark: true, sky: [0x3A2218, 0x140C09], accent: 0xF0A868, second: 0xE86F5C, systemAccent: 1, type: .plain, card: .tinted, weight: 2, backdrop: .glow),
         Look("espresso", "Espresso", dark: true, sky: [0x2B1D16, 0x120C09], accent: 0xD9B38C, second: 0xF2E6D8, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .plain),
+        Look("dusk", "Dusk", dark: true, sky: [0x2A2340, 0x0F0C1A], accent: 0xD7B4FF, second: 0xFFC58F, systemAccent: 5, type: .rounded, card: .glass, weight: 0, backdrop: .mesh),
+        Look("ink", "Ink", dark: true, sky: [0x101820, 0x05080C], accent: 0x9CC9FF, systemAccent: 4, type: .mono, card: .outline, weight: 1, backdrop: .rings, spot: .centre),
+        Look("moss", "Moss", dark: true, sky: [0x23281C, 0x0E110B], accent: 0xC5D86D, second: 0x8FB996, systemAccent: 3, type: .serif, card: .tinted, weight: 1, backdrop: .rings, spot: .bottom),
         // light
         Look("paper", "Paper", dark: false, sky: [0xF7F7F5, 0xE4E4E0], accent: 0x55595F, systemAccent: -1, type: .plain, card: .outline, weight: 1, backdrop: .plain, spot: .centre),
         Look("dune", "Dune", dark: false, sky: [0xF3E9DC, 0xDCC6A8], accent: 0x9A5F2B, second: 0x5E7045, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .waves),
         Look("sakura", "Sakura", dark: false, sky: [0xFBEFF2, 0xF2D5DD], accent: 0xB8476E, second: 0x4F7A4A, systemAccent: 6, type: .rounded, card: .tinted, weight: 1, backdrop: .orbs, spot: .bottom),
         Look("matcha", "Matcha", dark: false, sky: [0xEEF3E6, 0xD5E2C3], accent: 0x4A7339, second: 0x8A5A2B, systemAccent: 3, type: .serif, card: .tinted, weight: 2, backdrop: .lines),
         Look("arctic", "Arctic", dark: false, sky: [0xEEF4F8, 0xD6E3EC], accent: 0x2F6BA8, second: 0x2F7F78, systemAccent: 4, type: .plain, card: .glass, weight: 0, backdrop: .glow, spot: .centre),
+        Look("ivory", "Ivory", dark: false, sky: [0xFAF7F0, 0xEDE6D8], accent: 0x7A5C3E, systemAccent: 1, type: .serif, card: .outline, weight: 0, backdrop: .rings, spot: .centre),
+        Look("coral", "Coral", dark: false, sky: [0xFFF1EC, 0xF8D9CF], accent: 0xB4473A, second: 0x2F6F73, systemAccent: 0, type: .rounded, card: .tinted, weight: 1, backdrop: .mesh),
+        Look("mint", "Mint", dark: false, sky: [0xEEF8F4, 0xD2EDE3], accent: 0x1F7A5C, second: 0x3E5FA8, systemAccent: 3, type: .plain, card: .glass, weight: 0, backdrop: .mesh, spot: .bottom),
         Look("lavender", "Lavender", dark: false, sky: [0xF2EEF9, 0xDCD3EE], accent: 0x6A4BAE, second: 0xA04A78, systemAccent: 5, type: .rounded, card: .tinted, weight: 1, backdrop: .orbs, spot: .bottom),
     ]
 
     public static func find(_ id: String) -> Look? { all.first { $0.id == id } }
+
+    /// A zsh prompt in the colours of the look: the folder, the Git branch and an arrow.
+    public var zshPrompt: String {
+        let a = accent.xterm256, b = accent2.xterm256 == accent.xterm256 ? ansi[8].xterm256 : accent2.xterm256
+        return """
+        # The prompt of the look \(name), made by Combo. Undo the look in Combo, or delete this file, to go back.
+        autoload -Uz vcs_info add-zsh-hook
+        add-zsh-hook precmd vcs_info
+        zstyle ':vcs_info:git:*' formats ' %F{\(b)}%b%f'
+        setopt prompt_subst
+        PROMPT='%F{\(a)}%1~%f${vcs_info_msg_0_} %F{\(b)}\u{276F}%f '
+
+        """
+    }
 }
 
 /// Wallpaper patterns.
@@ -161,8 +193,9 @@ public enum Spot: String, CaseIterable, Sendable {
 /// The widgets on a grid of square units, so they are always in proportion to each other and to the screen.
 public enum WidgetLayout {
     /// Width and height in units.
-    public static let units: [String: (w: Int, h: Int)] = ["clock": (2, 1), "calendar": (2, 2), "battery": (1, 1), "system": (1, 1)]
-    public static let order = ["clock", "calendar", "battery", "system"]
+    public static let units: [String: (w: Int, h: Int)] = ["clock": (2, 1), "calendar": (2, 2), "world": (2, 1), "note": (2, 1),
+                                                          "battery": (1, 1), "system": (1, 1), "countdown": (1, 1), "progress": (1, 1)]
+    public static let order = ["clock", "calendar", "world", "note", "battery", "system", "countdown", "progress"]
 
     /// One unit: about an eighth of the screen, larger or smaller as chosen.
     public static func unit(_ screen: CGRect, size: Double = 1) -> CGFloat {
@@ -174,44 +207,71 @@ public enum WidgetLayout {
         return CGSize(width: CGFloat(w) * u + CGFloat(w - 1) * g, height: CGFloat(h) * u + CGFloat(h - 1) * g)
     }
 
+    /// Widgets that move together: one wide widget, or two small ones side by side (in a column) or one above the other (in a row).
+    struct Block {
+        var members: [(key: String, x: CGFloat, y: CGFloat)]      // from the top left of the block, y downwards
+        var w: CGFloat, h: CGFloat
+    }
+
+    static func blocks(_ kinds: [String], u: CGFloat, sideBySide: Bool) -> [Block] {
+        let g = gap(u)
+        let on = order.filter(kinds.contains)
+        var out = on.filter { units[$0]!.w == 2 }.map { k in Block(members: [(k, 0, 0)], w: size(k, u).width, h: size(k, u).height) }
+        let small = on.filter { units[$0]!.w == 1 }
+        for i in stride(from: 0, to: small.count, by: 2) {
+            let pair = Array(small[i..<min(i + 2, small.count)])
+            if sideBySide {
+                out.append(Block(members: pair.enumerated().map { ($1, CGFloat($0) * (u + g), 0) }, w: CGFloat(pair.count) * u + CGFloat(pair.count - 1) * g, h: u))
+            } else {
+                out.append(Block(members: pair.enumerated().map { ($1, 0, CGFloat($0) * (u + g)) }, w: u, h: CGFloat(pair.count) * u + CGFloat(pair.count - 1) * g))
+            }
+        }
+        return out
+    }
+
     /// Frames in screen points (y grows upwards, as AppKit counts) for the widgets that are on.
     public static func frames(_ kinds: [String], in screen: CGRect, spot: Spot, unit u: CGFloat) -> [String: CGRect] {
         let g = gap(u), margin = (u * 0.28).rounded()
-        let on = order.filter(kinds.contains)
-        let wide = on.filter { units[$0]!.w == 2 }, small = on.filter { units[$0]!.w == 1 }
         var out: [String: CGRect] = [:]
+        func put(_ b: Block, left: CGFloat, top: CGFloat) {
+            for m in b.members {
+                let s = size(m.key, u)
+                out[m.key] = CGRect(x: left + m.x, y: top - m.y - s.height, width: s.width, height: s.height)
+            }
+        }
         switch spot {
         case .left:
-            // one column two units wide; the small ones side by side
-            var top = screen.maxY - margin
-            let x = screen.minX + margin
-            for k in wide {
-                let s = size(k, u)
-                out[k] = CGRect(x: x, y: top - s.height, width: s.width, height: s.height)
-                top -= s.height + g
-            }
-            for (i, k) in small.enumerated() {
-                if i % 2 == 0, i > 0 { top -= u + g }
-                out[k] = CGRect(x: x + CGFloat(i % 2) * (u + g), y: top - u, width: u, height: u)
+            // columns two units wide from the top left; a new column when the screen ends
+            let start = screen.maxY - margin
+            var x = screen.minX + margin, top = start
+            for b in blocks(kinds, u: u, sideBySide: true) {
+                if top - b.h < screen.minY + margin, top < start {
+                    x += 2 * u + 2 * g
+                    top = start
+                }
+                put(b, left: x, top: top)
+                top -= b.h + g
             }
         case .centre, .bottom:
-            // one row, the small ones stacked; centred, at the top third or just above the Dock
-            var blocks: [(keys: [String], w: CGFloat, h: CGFloat)] = wide.map { ([$0], size($0, u).width, size($0, u).height) }
-            if !small.isEmpty { blocks.append((small, u, CGFloat(small.count) * u + CGFloat(small.count - 1) * g)) }
-            let width = blocks.reduce(0) { $0 + $1.w } + CGFloat(max(0, blocks.count - 1)) * g
-            let tallest = blocks.map(\.h).max() ?? 0
-            var x = (screen.midX - width / 2).rounded()
-            let top = spot == .centre ? screen.maxY - screen.height * 0.16 : screen.minY + margin + tallest
-            for b in blocks {
-                // the middle row hangs from one line; the bottom row stands on one
-                var y = spot == .centre ? top - b.h : top - tallest
-                for k in b.keys {
-                    let s = size(k, u)
-                    out[k] = CGRect(x: x, y: y + (b.keys.count > 1 ? b.h - s.height : 0), width: s.width, height: s.height)
-                    y -= s.height + g
-                    if b.keys.count > 1 { out[k]!.origin.y = (spot == .centre ? top : top - tallest + b.h) - CGFloat(b.keys.firstIndex(of: k)! + 1) * u - CGFloat(b.keys.firstIndex(of: k)!) * g }
+            // rows, centred, kept off the right side where the icons are; a new row when one is full
+            let room = screen.width - 2 * (margin + u)
+            var rows: [[Block]] = [[]]
+            for b in blocks(kinds, u: u, sideBySide: false) {
+                let used = rows[rows.count - 1].reduce(0) { $0 + $1.w + g }
+                if !rows[rows.count - 1].isEmpty, used + b.w > room { rows.append([]) }
+                rows[rows.count - 1].append(b)
+            }
+            var line = spot == .centre ? screen.maxY - (screen.height * 0.16).rounded() : screen.minY + margin
+            for row in rows where !row.isEmpty {
+                let width = row.reduce(0) { $0 + $1.w } + CGFloat(row.count - 1) * g
+                let height = row.map(\.h).max()!
+                var x = (screen.midX - width / 2).rounded()
+                for b in row {
+                    // the middle rows hang from a line; the bottom rows stand on one
+                    put(b, left: x, top: spot == .centre ? line : line + b.h)
+                    x += b.w + g
                 }
-                x += b.w + g
+                line += spot == .centre ? -(height + g) : height + g
             }
         }
         return out
@@ -219,8 +279,8 @@ public enum WidgetLayout {
 }
 
 public enum Backdrop: String, CaseIterable, Sendable {
-    case glow, waves, lines, orbs, plain
-    public var title: String { ["glow": "Glow", "waves": "Waves", "lines": "Lines", "orbs": "Orbs", "plain": "Plain"][rawValue]! }
+    case glow, waves, lines, orbs, mesh, rings, plain
+    public var title: String { ["glow": "Glow", "waves": "Waves", "lines": "Lines", "orbs": "Orbs", "mesh": "Mesh", "rings": "Rings", "plain": "Plain"][rawValue]! }
 }
 
 /// A small, repeatable random number generator, so that a wallpaper looks the same every time it is made.
@@ -257,6 +317,8 @@ public struct Before: Codable, Equatable, Sendable {
     public var dock: [String: Bool?]?
     /// Folders that were given the colour of a look: their own icon comes back on Undo.
     public var folders: [String]?
+    /// The line that loads the prompt of the look was added to ~/.zshrc.
+    public var prompt: Bool?
     public init() {}
 
     /// Kept only once: a second look must not forget how the Mac was before the first.
@@ -267,6 +329,7 @@ public struct Before: Codable, Equatable, Sendable {
         b.accent = accent ?? newer.accent
         b.terminal = terminal ?? newer.terminal
         b.dock = dock ?? newer.dock
+        b.prompt = prompt ?? newer.prompt
         if folders != nil || newer.folders != nil { b.folders = Array(Set((folders ?? []) + (newer.folders ?? []))).sorted() }
         return b
     }

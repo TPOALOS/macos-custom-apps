@@ -6,9 +6,9 @@ import SwiftUI
 
 /// Small widgets on the desktop: above the wallpaper, below the icons and every window.
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case clock, calendar, battery, system
+    case clock, calendar, world, note, battery, system, countdown, progress
     var id: String { rawValue }
-    var title: String { ["clock": "Clock", "calendar": "Calendar", "battery": "Battery", "system": "This Mac"][rawValue]! }
+    var title: String { ["clock": "Clock", "calendar": "Calendar", "world": "World Clock", "note": "Note", "battery": "Battery", "system": "This Mac", "countdown": "Countdown", "progress": "Day, Week, Year"][rawValue]! }
     func size(_ unit: CGFloat) -> CGSize { WidgetLayout.size(rawValue, unit) }
 }
 
@@ -25,6 +25,10 @@ final class DeskModel: ObservableObject {
     @Published var style = "look"
     /// Everything is drawn for a unit of 160 points and scaled to the unit of the screen.
     @Published var scale: CGFloat = 1
+    @Published var note = ""
+    @Published var countdownTitle = "Exams"
+    @Published var countdown: Date?
+    @Published var zones = ["Europe/London", "America/New_York"]
 
     var card: CardStyle { CardStyle(rawValue: style) ?? look.card }
     /// Letters in the typeface of the look.
@@ -214,6 +218,112 @@ struct BatteryWidget: View {
     }
 }
 
+/// Two other places on Earth, next to the time here.
+struct WorldWidget: View {
+    @ObservedObject var model: DeskModel
+    func city(_ id: String) -> some View {
+        let zone = TimeZone(identifier: id) ?? .current
+        var f = Date.FormatStyle(date: .omitted, time: .shortened)
+        f.timeZone = zone
+        let hours = Double(zone.secondsFromGMT(for: model.now) - TimeZone.current.secondsFromGMT(for: model.now)) / 3600
+        let diff = hours == 0 ? "Same time" : (hours > 0 ? "+" : "\u{2212}") + (hours.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(abs(hours)))h" : String(format: "%.1fh", abs(hours)))
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(WorldWidget.name(id)).font(model.font(14, .semibold)).foregroundStyle(model.first).lineLimit(1)
+            Text(model.now.formatted(f)).font(model.font(34, model.numberWeight)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Text(diff).font(model.font(12)).opacity(0.6)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+    static func name(_ id: String) -> String { (id.split(separator: "/").last.map(String.init) ?? id).replacingOccurrences(of: "_", with: " ") }
+
+    var body: some View {
+        WidgetCard(model) {
+            HStack(spacing: 14 * model.scale) {
+                city(model.zones.first ?? "Europe/London")
+                Rectangle().fill(model.second.opacity(0.35)).frame(width: 1).padding(.vertical, 6 * model.scale)
+                city(model.zones.dropFirst().first ?? "America/New_York")
+            }
+        }
+    }
+}
+
+/// A line to keep in sight: a goal, a reminder, a quote.
+struct NoteWidget: View {
+    @ObservedObject var model: DeskModel
+    var body: some View {
+        WidgetCard(model) {
+            HStack(alignment: .top, spacing: 10 * model.scale) {
+                Capsule().fill(LinearGradient(colors: model.blend, startPoint: .top, endPoint: .bottom)).frame(width: 3 * model.scale)
+                Text(model.note.isEmpty ? "Write a note in the settings of Widgets" : model.note)
+                    .font(model.font(18, .medium))
+                    .opacity(model.note.isEmpty ? 0.5 : 1)
+                    .lineLimit(3).minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+/// Days left until a day that matters.
+struct CountdownWidget: View {
+    @ObservedObject var model: DeskModel
+    var body: some View {
+        WidgetCard(model) {
+            VStack(spacing: 0) {
+                if let d = model.countdown {
+                    let cal = Calendar.current
+                    let days = cal.dateComponents([.day], from: cal.startOfDay(for: model.now), to: cal.startOfDay(for: d)).day ?? 0
+                    Text(model.countdownTitle).font(model.font(13, .semibold)).foregroundStyle(model.first).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    Text("\(abs(days))").font(model.font(52, model.numberWeight)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    Text(days == 0 ? "today" : days > 0 ? (days == 1 ? "day left" : "days left") : (days == -1 ? "day ago" : "days ago"))
+                        .font(model.font(12, .medium)).foregroundStyle(model.look.oneColour ? model.ink.opacity(0.65) : model.second)
+                    Spacer(minLength: 0)
+                } else {
+                    Image(systemName: "calendar.badge.clock").font(.system(size: 26 * model.scale)).foregroundStyle(model.first)
+                    Text("Choose a day in the settings").font(model.font(12)).multilineTextAlignment(.center).opacity(0.6).padding(.top, 6)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// How much of the day, the week and the year has gone: three rings.
+struct ProgressWidget: View {
+    @ObservedObject var model: DeskModel
+    static func parts(_ now: Date, _ cal: Calendar = .current) -> (day: Double, week: Double, year: Double) {
+        func share(_ unit: Calendar.Component) -> Double {
+            guard let i = cal.dateInterval(of: unit, for: now) else { return 0 }
+            return now.timeIntervalSince(i.start) / i.duration
+        }
+        return (share(.day), share(.weekOfYear), share(.year))
+    }
+    var body: some View {
+        let p = Self.parts(model.now)
+        let w = 7 * model.scale
+        let third = model.look.accent.mix(model.look.accent2, 0.5).color
+        WidgetCard(model) {
+            HStack(spacing: 8 * model.scale) {
+                ZStack {
+                    Ring(value: p.year, colours: [third.opacity(0.8), third], width: w)
+                    Ring(value: p.week, colours: [model.second.opacity(0.8), model.second], width: w).padding(w * 1.45)
+                    Ring(value: p.day, colours: [model.first.opacity(0.8), model.first], width: w).padding(w * 2.9)
+                }
+                .aspectRatio(1, contentMode: .fit)
+                VStack(alignment: .leading, spacing: 4 * model.scale) {
+                    ForEach([("D", p.day, model.first), ("W", p.week, model.second), ("Y", p.year, third)], id: \.0) { t in
+                        HStack(spacing: 3) { Circle().fill(t.2).frame(width: 5 * model.scale); Text("\(Int(t.1 * 100))%").monospacedDigit() }
+                            .font(model.font(10, .medium))
+                            .accessibilityLabel(["D": "Day", "W": "Week", "Y": "Year"][t.0]! + " \(Int(t.1 * 100)) percent")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 struct SystemWidget: View {
     @ObservedObject var model: DeskModel
     func bar(_ title: String, _ value: Double, _ text: String) -> some View {
@@ -253,7 +363,8 @@ final class WidgetPanel: NSPanel {
 @MainActor
 final class WidgetsFeature: NSObject, Feature {
     let name = "Widgets"
-    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "style": "look", "scale": 1.0, "arrange": false, "place": "look"]
+    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "world": false, "note": false, "countdown": false, "progress": false,
+                                          "note.text": "", "countdown.title": "Exams", "world.a": "Europe/London", "world.b": "America/New_York", "style": "look", "scale": 1.0, "arrange": false, "place": "look"]
     private let store: Store
     private let observers = Observers()
     private let model = DeskModel()
@@ -293,6 +404,11 @@ final class WidgetsFeature: NSObject, Feature {
     private func apply() {
         model.look = Look.find(UserDefaults.standard.string(forKey: "desk.look") ?? "") ?? Look.all[0]
         model.style = store.string(forKey: "style") ?? "look"
+        model.note = store.string(forKey: "note.text") ?? ""
+        model.countdownTitle = store.string(forKey: "countdown.title").flatMap { $0.isEmpty ? nil : $0 } ?? "Countdown"
+        let when = store.double(forKey: "countdown.date")
+        model.countdown = when > 0 ? Date(timeIntervalSince1970: when) : nil
+        model.zones = [store.string(forKey: "world.a") ?? "Europe/London", store.string(forKey: "world.b") ?? "America/New_York"]
         let unit = WidgetLayout.unit(screen, size: min(1.3, max(0.8, store.double(forKey: "scale"))))
         model.scale = unit / 160
         let arrange = store.bool(forKey: "arrange")
@@ -346,6 +462,10 @@ final class WidgetsFeature: NSObject, Feature {
         case .calendar: view = AnyView(CalendarWidget(model: model))
         case .battery: view = AnyView(BatteryWidget(model: model))
         case .system: view = AnyView(SystemWidget(model: model))
+        case .world: view = AnyView(WorldWidget(model: model))
+        case .note: view = AnyView(NoteWidget(model: model))
+        case .countdown: view = AnyView(CountdownWidget(model: model))
+        case .progress: view = AnyView(ProgressWidget(model: model))
         }
         let host = NSHostingView(rootView: view)
         host.frame = box.bounds
@@ -401,6 +521,25 @@ struct WidgetsSettings: View {
     @AppStorage("scale") private var scale = 1.0
     @AppStorage("arrange") private var arrange = false
     @AppStorage("place") private var place = "look"
+    @AppStorage("world") private var world = false
+    @AppStorage("note") private var note = false
+    @AppStorage("countdown") private var countdown = false
+    @AppStorage("progress") private var progress = false
+    @AppStorage("note.text") private var noteText = ""
+    @AppStorage("countdown.title") private var countdownTitle = "Exams"
+    @AppStorage("countdown.date") private var countdownDate = 0.0
+    @AppStorage("world.a") private var zoneA = "Europe/London"
+    @AppStorage("world.b") private var zoneB = "America/New_York"
+
+    static let zones = ["America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Sao_Paulo", "Europe/London", "Europe/Paris",
+                        "Europe/Berlin", "Europe/Istanbul", "Europe/Moscow", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Shanghai", "Asia/Seoul",
+                        "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland"]
+
+    private func zonePicker(_ title: String, _ value: Binding<String>) -> some View {
+        Picker(title, selection: value) {
+            ForEach(Self.zones + (Self.zones.contains(value.wrappedValue) ? [] : [value.wrappedValue]), id: \.self) { Text(WorldWidget.name($0)).tag($0) }
+        }
+    }
 
     var body: some View {
         Section {
@@ -408,6 +547,21 @@ struct WidgetsSettings: View {
             Toggle("Calendar", isOn: $calendar)
             Toggle("Battery", isOn: $battery)
             Toggle("Processor, memory and disk", isOn: $system)
+            Toggle("Day, week and year", isOn: $progress)
+            Toggle("World clock", isOn: $world)
+            if world {
+                zonePicker("First city", $zoneA)
+                zonePicker("Second city", $zoneB)
+            }
+            Toggle("Note", isOn: $note)
+            if note { TextField("Note", text: $noteText, prompt: Text("A goal, a reminder, a quote"), axis: .vertical).lineLimit(1...3) }
+            Toggle("Countdown", isOn: $countdown)
+                .onChange(of: countdown) { if countdown && countdownDate == 0 { countdownDate = Calendar.current.date(byAdding: .day, value: 30, to: Calendar.current.startOfDay(for: Date()))!.timeIntervalSince1970 } }
+            if countdown {
+                TextField("For", text: $countdownTitle, prompt: Text("Exams"))
+                DatePicker("Day", selection: Binding(get: { countdownDate > 0 ? Date(timeIntervalSince1970: countdownDate) : Calendar.current.date(byAdding: .day, value: 30, to: Date())! },
+                                                     set: { countdownDate = $0.timeIntervalSince1970 }), displayedComponents: .date)
+            }
         } header: {
             Text("On the desktop")
         } footer: {

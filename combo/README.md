@@ -17,8 +17,8 @@ All the apps of this repository in one, and eight more: one icon in the menu bar
 | | SnapSide | put windows in their place, ⌃⌥ with the arrows and more |
 | | JotPad | a note that is always at hand, ⌃⌥N |
 | | BreakTime | reminds of breaks, without a sound; off until you turn it on |
-| | Looks | 17 ready-made minimal looks of one or two colours for the whole Mac: wallpaper, dark or light mode, accent, Terminal colours, folders on the desktop, the widgets and Combo itself, with Undo |
-| | Widgets | a clock, a calendar, the battery and the load of the Mac, on the desktop; on one grid in proportion to the screen, lined up where the look puts them; their letters, cards and colours follow the look |
+| | Looks | 23 ready-made minimal looks of one or two colours for the whole Mac: wallpaper, dark or light mode, accent, Terminal colours, font, cursor and prompt, folders on the desktop, the widgets and Combo itself, with Undo |
+| | Widgets | a clock, a calendar, a world clock, a note, a countdown, the day, week and year, the battery and the load of the Mac, on the desktop; on one grid in proportion to the screen, lined up where the look puts them; their letters, cards and colours follow the look |
 | | StudyPal | a study timer with a little friend on the screen: Pip the sprout, Mochi the cat or Hana, ⌃⌥P |
 | | MathPad | a calculator for maths and physics, with the constants of physics, ⌃⌥M |
 | | CardBox | cards to learn, which come back after 1, 3, 7 and 16 days, ⌃⌥F |

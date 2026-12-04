@@ -58,6 +58,28 @@ enum Wallpaper {
                 c.setFillColor(cg(colour, 0.55 + 0.1 * Double(t)))
                 c.fillPath()
             }
+        case .mesh:
+            // a few wide, soft fields of both colours that run into each other
+            let colours = [look.accent, look.accent2, look.accent.mix(look.accent2, 0.5), look.oneColour ? look.accent.mix(look.sky[0], 0.5) : look.accent2.mix(look.sky[0], 0.3)]
+            let spots = [CGPoint(x: W * r(0.70, 0.90), y: H * r(0.65, 0.90)), CGPoint(x: W * r(0.05, 0.30), y: H * r(0.05, 0.35)),
+                         CGPoint(x: W * r(0.40, 0.60), y: H * r(0.35, 0.60)), CGPoint(x: W * r(0.10, 0.35), y: H * r(0.70, 0.95))]
+            for (i, p) in spots.enumerated() {
+                var colour = colours[i]
+                if !look.dark { colour = colour.mix(.white, 0.25) }
+                glow(p, u * r(0.75, 1.05), colour, (i == 2 ? 0.12 : 0.2) * soft)
+            }
+        case .rings:
+            // thin circles round a point beyond the lower right corner; every fourth in the second colour
+            glow(CGPoint(x: W * 0.85, y: H * 0.15), u * 0.9, look.accent, 0.10 * soft)
+            let centre = CGPoint(x: W * r(0.82, 0.95), y: H * r(0.05, 0.2))
+            c.setLineWidth(max(1, u / 800))
+            for i in 1...40 {
+                let radius = u * 0.06 * CGFloat(i) * (1 + 0.012 * CGFloat(i))
+                c.addEllipse(in: CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
+                let fade = max(0.25, 1 - Double(i) / 48)
+                c.setStrokeColor(cg(i % 4 == 0 ? look.accent2 : look.accent, (i % 4 == 0 ? 0.24 : 0.12) * soft * fade))
+                c.strokePath()
+            }
         case .lines:
             glow(CGPoint(x: W * 0.3, y: H * 0.65), u * 0.9, look.accent, 0.08 * soft)
             if !look.oneColour { glow(CGPoint(x: W * 0.8, y: H * 0.2), u * 0.6, look.accent2, 0.07 * soft) }

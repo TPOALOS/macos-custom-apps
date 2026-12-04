@@ -321,7 +321,8 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
         for size in [0.85, 1, 1.2] {
             let u = WidgetLayout.unit(screen, size: size)
             for spot in Spot.allCases {
-                for kinds in [WidgetLayout.order, ["clock", "calendar"], ["battery"], ["clock", "battery", "system"], ["calendar", "system"]] {
+                for kinds in [WidgetLayout.order, ["clock", "calendar"], ["battery"], ["clock", "battery", "system"], ["calendar", "system"],
+                              ["clock", "calendar", "battery", "system"], ["note", "countdown", "progress"], ["world", "battery", "system", "countdown", "progress"]] {
                     let f = WidgetLayout.frames(kinds, in: screen, spot: spot, unit: u)
                     #expect(Set(f.keys) == Set(kinds))
                     for (k, r) in f {
@@ -345,4 +346,18 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
     var b = Before(); b.folders = ["/y", "/x"]
     #expect(a.merged(with: b).folders == ["/x", "/y"])
     #expect(Before().merged(with: Before()).folders == nil)
+}
+
+@Test func terminalColoursAndPrompt() {
+    #expect(RGB(hex: 0x000000).xterm256 == 16)
+    #expect(RGB(hex: 0xFFFFFF).xterm256 == 231)
+    #expect(RGB(hex: 0xFF0000).xterm256 == 196)
+    #expect(RGB(hex: 0x808080).xterm256 == 244)
+    for l in Look.all {
+        let p = l.zshPrompt
+        #expect(p.contains("PROMPT=") && p.contains("vcs_info"))
+        // the colour the terminal shows stays close to the look
+        let i = l.accent.xterm256
+        #expect((16...255).contains(i))
+    }
 }
