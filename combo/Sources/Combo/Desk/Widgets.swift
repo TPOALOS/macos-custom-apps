@@ -9,7 +9,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     case clock, calendar, battery, system
     var id: String { rawValue }
     var title: String { ["clock": "Clock", "calendar": "Calendar", "battery": "Battery", "system": "This Mac"][rawValue]! }
-    var size: CGSize { ["clock": CGSize(width: 230, height: 120), "calendar": CGSize(width: 230, height: 214), "battery": CGSize(width: 150, height: 150), "system": CGSize(width: 230, height: 150)][rawValue]! }
+    func size(_ unit: CGFloat) -> CGSize { WidgetLayout.size(rawValue, unit) }
 }
 
 /// What the widgets show, read every few seconds.
@@ -23,6 +23,7 @@ final class DeskModel: ObservableObject {
     @Published var look = Look.all[0]
     /// "look" lets the look choose the card; or one of the CardStyle names.
     @Published var style = "look"
+    /// Everything is drawn for a unit of 160 points and scaled to the unit of the screen.
     @Published var scale: CGFloat = 1
 
     var card: CardStyle { CardStyle(rawValue: style) ?? look.card }
@@ -106,10 +107,10 @@ struct WidgetCard<Content: View>: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22 * model.scale, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 26 * model.scale, style: .continuous)
         content
             .foregroundStyle(model.ink)
-            .padding(16 * model.scale)
+            .padding(18 * model.scale)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 switch model.card {
@@ -131,13 +132,13 @@ struct ClockWidget: View {
     @ObservedObject var model: DeskModel
     var body: some View {
         WidgetCard(model) {
-            VStack(alignment: .leading, spacing: 2 * model.scale) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(model.now.formatted(date: .omitted, time: .shortened))
-                    .font(model.font(46, model.numberWeight)).monospacedDigit()
+                    .font(model.font(66, model.numberWeight)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
                 Text(model.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                    .font(model.font(13, .medium)).foregroundStyle(model.look.oneColour ? model.ink.opacity(0.7) : model.second)
+                    .font(model.font(16, .medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(model.look.oneColour ? model.ink.opacity(0.7) : model.second)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 }
@@ -150,22 +151,23 @@ struct CalendarWidget: View {
         let days = cal.range(of: .day, in: .month, for: start)!.count
         let lead = (cal.component(.weekday, from: start) - cal.firstWeekday + 7) % 7
         let today = cal.component(.day, from: model.now)
+        let weeks = (lead + days + 6) / 7
         let names = (0..<7).map { cal.veryShortStandaloneWeekdaySymbols[($0 + cal.firstWeekday - 1) % 7] }
         WidgetCard(model) {
-            VStack(alignment: .leading, spacing: 6 * model.scale) {
-                Text(model.now.formatted(.dateTime.month(.wide).year())).font(model.font(13, .semibold)).foregroundStyle(model.first)
-                Grid(horizontalSpacing: 4 * model.scale, verticalSpacing: 3 * model.scale) {
-                    GridRow { ForEach(0..<7, id: \.self) { Text(names[$0]).font(model.font(10, .semibold)).opacity(0.5).frame(maxWidth: .infinity) } }
-                    ForEach(0..<6, id: \.self) { week in
+            VStack(alignment: .leading, spacing: 8 * model.scale) {
+                Text(model.now.formatted(.dateTime.month(.wide).year())).font(model.font(17, .semibold)).foregroundStyle(model.first)
+                Grid(horizontalSpacing: 4 * model.scale, verticalSpacing: 0) {
+                    GridRow { ForEach(0..<7, id: \.self) { Text(names[$0]).font(model.font(12, .semibold)).opacity(0.5).frame(maxWidth: .infinity) } }
+                    ForEach(0..<weeks, id: \.self) { week in
                         GridRow {
                             ForEach(0..<7, id: \.self) { d in
                                 let n = week * 7 + d - lead + 1
                                 let weekend = cal.isDateInWeekend(cal.date(byAdding: .day, value: n - 1, to: start)!)
                                 Text(n >= 1 && n <= days ? "\(n)" : "")
-                                    .font(model.font(11, n == today ? .bold : .regular)).monospacedDigit()
+                                    .font(model.font(15, n == today ? .bold : .regular)).monospacedDigit()
                                     .foregroundStyle(n == today ? model.onAccent : weekend ? model.second.opacity(model.look.oneColour ? 0.6 : 1) : model.ink)
-                                    .frame(maxWidth: .infinity, minHeight: 20 * model.scale)
-                                    .background { if n == today { Circle().fill(model.first).frame(width: 22 * model.scale, height: 22 * model.scale) } }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background { if n == today { Circle().fill(model.first).frame(width: 30 * model.scale, height: 30 * model.scale) } }
                             }
                         }
                     }
@@ -196,14 +198,15 @@ struct BatteryWidget: View {
         WidgetCard(model) {
             if let b = model.battery {
                 ZStack {
-                    Ring(value: Double(b.percent) / 100, colours: b.percent <= 20 && !b.charging ? [.red, .red] : model.blend, width: 7 * model.scale)
+                    Ring(value: Double(b.percent) / 100, colours: b.percent <= 20 && !b.charging ? [.red, .red] : model.blend, width: 8 * model.scale)
                     VStack(spacing: 0) {
-                        if b.charging { Image(systemName: "bolt.fill").font(.system(size: 11 * model.scale)).foregroundStyle(model.second) }
-                        Text("\(b.percent)%").font(model.font(24, model.numberWeight)).monospacedDigit()
-                        if let m = b.minutes { Text(String(format: "%d:%02d", m / 60, m % 60)).font(model.font(10)).opacity(0.6).monospacedDigit() }
+                        if b.charging { Image(systemName: "bolt.fill").font(.system(size: 12 * model.scale)).foregroundStyle(model.second) }
+                        Text("\(b.percent)%").font(model.font(28, model.numberWeight)).monospacedDigit()
+                        if let m = b.minutes { Text(String(format: "%d:%02d", m / 60, m % 60)).font(model.font(11)).opacity(0.6).monospacedDigit() }
                     }
                 }
-                .padding(4 * model.scale)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 4) { Image(systemName: "powerplug.fill"); Text("No battery").font(model.font(12)) }.opacity(0.7)
             }
@@ -215,24 +218,28 @@ struct SystemWidget: View {
     @ObservedObject var model: DeskModel
     func bar(_ title: String, _ value: Double, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 3 * model.scale) {
-            HStack { Text(title).opacity(0.7); Spacer(); Text(text).monospacedDigit() }.font(model.font(11, .medium))
+            HStack(spacing: 4) { Text(title).opacity(0.7); Spacer(minLength: 0); Text(text).monospacedDigit() }.font(model.font(12, .medium)).lineLimit(1).minimumScaleFactor(0.75)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(model.first.opacity(0.18))
                     Capsule().fill(LinearGradient(colors: model.blend, startPoint: .leading, endPoint: .trailing)).frame(width: max(4, g.size.width * min(1, value)))
                 }
             }
-            .frame(height: 5 * model.scale)
+            .frame(height: 6 * model.scale)
         }
     }
 
     var body: some View {
         WidgetCard(model) {
-            VStack(spacing: 10 * model.scale) {
-                bar("Processor", model.cpu, "\(Int((model.cpu * 100).rounded()))%")
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                bar("CPU", model.cpu, "\(Int((model.cpu * 100).rounded()))%")
+                Spacer(minLength: 0)
                 bar("Memory", model.memory, "\(Int((model.memory * 100).rounded()))%")
+                Spacer(minLength: 0)
                 let total = Double((try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeTotalCapacityKey]).volumeTotalCapacity) ?? 1)
-                bar("Disk free", Double(model.diskFree) / max(1, total), ByteCountFormatter.string(fromByteCount: model.diskFree, countStyle: .file))
+                bar("Free", Double(model.diskFree) / max(1, total), ByteCountFormatter.string(fromByteCount: model.diskFree, countStyle: .file).replacingOccurrences(of: " ", with: "\u{2009}"))
+                Spacer(minLength: 0)
             }
         }
     }
@@ -246,7 +253,7 @@ final class WidgetPanel: NSPanel {
 @MainActor
 final class WidgetsFeature: NSObject, Feature {
     let name = "Widgets"
-    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "style": "look", "scale": 1.0, "arrange": false]
+    static let standard: [String: Any] = ["clock": true, "calendar": true, "battery": false, "system": false, "style": "look", "scale": 1.0, "arrange": false, "place": "look"]
     private let store: Store
     private let observers = Observers()
     private let model = DeskModel()
@@ -259,7 +266,7 @@ final class WidgetsFeature: NSObject, Feature {
         apply()
         observers.settings { [weak self] in self?.apply() }
         observers.add(Theme.changed) { [weak self] in self?.apply() }
-        observers.add(NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.keepOnScreen() }
+        observers.add(NSApplication.didChangeScreenParametersNotification) { [weak self] in self?.apply() }
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.model.tick() } }
         t.tolerance = 0.3
         RunLoop.main.add(t, forMode: .common)
@@ -277,34 +284,44 @@ final class WidgetsFeature: NSObject, Feature {
     /// Below the icons of the desktop and every window; while they are being arranged, above them, to be dragged.
     private var desktopLevel: NSWindow.Level { NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) - 1) }
 
+    /// The screen with the menu bar; its free part, without menu bar and Dock.
+    private var screen: CGRect { (NSScreen.screens.first ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875) }
+
+    /// "look": where the look puts them; "left", "centre", "bottom"; "free": where they were dragged.
+    private var place: String { store.string(forKey: "place") ?? "look" }
+
     private func apply() {
         model.look = Look.find(UserDefaults.standard.string(forKey: "desk.look") ?? "") ?? Look.all[0]
         model.style = store.string(forKey: "style") ?? "look"
-        model.scale = CGFloat(min(1.4, max(0.8, store.double(forKey: "scale"))))
+        let unit = WidgetLayout.unit(screen, size: min(1.3, max(0.8, store.double(forKey: "scale"))))
+        model.scale = unit / 160
         let arrange = store.bool(forKey: "arrange")
-        for (i, kind) in WidgetKind.allCases.enumerated() {
-            guard store.bool(forKey: kind.rawValue) else {
+        let on = WidgetKind.allCases.filter { store.bool(forKey: $0.rawValue) }
+        let spot = place == "look" ? model.look.spot : Spot(rawValue: place)
+        let frames = spot.map { WidgetLayout.frames(on.map(\.rawValue), in: screen, spot: $0, unit: unit) } ?? [:]
+        for kind in WidgetKind.allCases {
+            guard on.contains(kind) else {
                 panels[kind]?.close()
                 panels[kind] = nil
                 continue
             }
-            let p = panels[kind] ?? make(kind, index: i)
+            let p = panels[kind] ?? make(kind, unit: unit, at: frames[kind.rawValue])
             panels[kind] = p
-            let size = CGSize(width: kind.size.width * model.scale, height: kind.size.height * model.scale)
-            if p.frame.size != size { p.setContentSize(size) }
+            if let f = frames[kind.rawValue] { p.setFrame(f, display: true) } else if p.frame.size != kind.size(unit) { p.setContentSize(kind.size(unit)) }
             (p.contentView?.subviews.first as? NSVisualEffectView)?.isHidden = model.card != .glass
             (p.contentView?.subviews.first as? NSVisualEffectView)?.material = model.look.dark ? .hudWindow : .popover
+            p.contentView?.layer?.cornerRadius = 26 * model.scale
             p.appearance = NSAppearance(named: model.look.dark ? .darkAqua : .aqua)
             p.level = arrange ? .floating : desktopLevel
             p.ignoresMouseEvents = !arrange
             p.isMovableByWindowBackground = arrange
             p.orderFrontRegardless()
         }
-        keepOnScreen()
+        if spot == nil { keepOnScreen(unit) }
     }
 
-    private func make(_ kind: WidgetKind, index: Int) -> WidgetPanel {
-        let size = kind.size
+    private func make(_ kind: WidgetKind, unit: CGFloat, at frame: CGRect?) -> WidgetPanel {
+        let size = kind.size(unit)
         let p = WidgetPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -314,7 +331,8 @@ final class WidgetsFeature: NSObject, Feature {
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         let box = NSView(frame: NSRect(origin: .zero, size: size))
         box.wantsLayer = true
-        box.layer?.cornerRadius = 22
+        box.layer?.cornerRadius = 26 * model.scale
+        box.layer?.cornerCurve = .continuous
         box.layer?.masksToBounds = true
         box.autoresizingMask = [.width, .height]
         let glass = NSVisualEffectView(frame: box.bounds)
@@ -334,28 +352,33 @@ final class WidgetsFeature: NSObject, Feature {
         host.autoresizingMask = [.width, .height]
         box.addSubview(host)
         p.contentView = box
-        if !p.setFrameUsingName("Combo.widget." + kind.rawValue), let f = NSScreen.main?.visibleFrame {
-            // a column at the top right, one under the other
-            let above = WidgetKind.allCases.prefix(index).reduce(CGFloat(0)) { $0 + $1.size.height + 14 }
-            p.setFrameOrigin(NSPoint(x: f.maxX - size.width - 24, y: f.maxY - 24 - above - size.height))
+        if let frame { p.setFrame(frame, display: false) } else if !p.setFrameUsingName("Combo.widget." + kind.rawValue) {
+            p.setFrameOrigin(NSPoint(x: screen.minX + 40, y: screen.maxY - 40 - size.height))
         }
         p.setFrameAutosaveName("Combo.widget." + kind.rawValue)
         return p
     }
 
-    private func keepOnScreen() {
+    /// Only for widgets put by hand: one that is off every screen comes back.
+    private func keepOnScreen(_ unit: CGFloat) {
         for (kind, p) in panels where !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(p.frame) }) {
-            if let f = NSScreen.main?.visibleFrame { p.setFrameOrigin(NSPoint(x: f.maxX - kind.size.width - 24, y: f.maxY - kind.size.height - 24)) }
+            p.setFrameOrigin(NSPoint(x: screen.minX + 40, y: screen.maxY - kind.size(unit).height - 40))
         }
-        for p in panels.values { (p.contentView)?.layer?.cornerRadius = 22 * model.scale }
+    }
+
+    /// Dragging is putting them by hand: they stay where they were left until they are lined up again.
+    private func arrange(_ on: Bool) {
+        if on { store.set("free", forKey: "place") }
+        store.set(on, forKey: "arrange")
     }
 
     func fill(_ menu: NSMenu) {
-        let a = ActionItem(store.bool(forKey: "arrange") ? "Done Arranging" : "Arrange the Widgets") { [weak self] in
+        let a = ActionItem(store.bool(forKey: "arrange") ? "Done Moving" : "Move by Hand") { [weak self] in
             guard let self else { return }
-            self.store.set(!self.store.bool(forKey: "arrange"), forKey: "arrange")
+            self.arrange(!self.store.bool(forKey: "arrange"))
         }
         menu.addItem(a)
+        if place == "free" { menu.addItem(ActionItem("Line Them Up") { [weak self] in self?.store.set("look", forKey: "place"); self?.store.set(false, forKey: "arrange") }) }
         for k in WidgetKind.allCases {
             let i = ActionItem(k.title) { [weak self] in
                 guard let self else { return }
@@ -377,6 +400,7 @@ struct WidgetsSettings: View {
     @AppStorage("style") private var style = "look"
     @AppStorage("scale") private var scale = 1.0
     @AppStorage("arrange") private var arrange = false
+    @AppStorage("place") private var place = "look"
 
     var body: some View {
         Section {
@@ -387,17 +411,22 @@ struct WidgetsSettings: View {
         } header: {
             Text("On the desktop")
         } footer: {
-            Text("They sit on the wallpaper, under every window. Their colours, letters and cards follow the look chosen under Looks.").foregroundStyle(.secondary)
+            Text("They sit on the wallpaper, under every window. Their colours, letters, cards and place follow the look chosen under Looks, and their size follows the screen.").foregroundStyle(.secondary)
         }
         Section("Style") {
+            Picker("Place", selection: $place) {
+                Text("As the look").tag("look")
+                ForEach(Spot.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
+                Text("Where I put them").tag("free")
+            }
             Picker("Card", selection: $style) {
                 Text("As the look").tag("look")
                 ForEach(CardStyle.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
             }
-            Picker("Size", selection: $scale) { Text("Small").tag(0.85); Text("Medium").tag(1.0); Text("Large").tag(1.25) }.pickerStyle(.segmented)
-            Toggle(isOn: $arrange) {
-                Text("Arrange the widgets")
-                Text("While this is on, drag them where you like; turn it off to put them back on the desktop")
+            Picker("Size", selection: $scale) { Text("Small").tag(0.85); Text("Medium").tag(1.0); Text("Large").tag(1.2) }.pickerStyle(.segmented)
+            Toggle(isOn: Binding(get: { arrange }, set: { if $0 { place = "free" }; arrange = $0 })) {
+                Text("Move them by hand")
+                Text("While this is on, drag them where you like; they stay there until Place is set back")
             }
         }
     }

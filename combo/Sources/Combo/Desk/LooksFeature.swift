@@ -36,6 +36,42 @@ enum TerminalProfile {
     }
 }
 
+/// Folders in the colour of a look: the folder of macOS, coloured but with its own light and shade.
+enum FolderTint {
+    static func icon(_ look: Look, size: CGFloat = 512) -> NSImage {
+        let base = NSWorkspace.shared.icon(for: .folder)
+        // light looks keep a light folder; dark looks a deeper one, so both sit well on their wallpaper
+        let tone = look.dark ? look.accent.mix(look.accent2, 0.15) : look.accent.mix(.white, 0.3)
+        return NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            base.draw(in: r)
+            c.setBlendMode(.color)
+            c.setFillColor(CGColor(srgbRed: tone.r, green: tone.g, blue: tone.b, alpha: 1))
+            c.fill(r)
+            // a soft lift: the folder keeps its light, the colour stays calm
+            c.setBlendMode(.screen)
+            c.setFillColor(CGColor(srgbRed: tone.r, green: tone.g, blue: tone.b, alpha: look.dark ? 0.18 : 0.32))
+            c.fill(r)
+            base.draw(in: r, from: .zero, operation: .destinationIn, fraction: 1)
+            return true
+        }
+    }
+
+    /// The folders on the desktop, without those that have an icon of their own (unless Combo gave it) and without
+    /// Git repositories, where the hidden file of the icon would show up as a new file.
+    static func folders(skipping ours: [String]) -> [String] {
+        let fm = FileManager.default
+        let desktop = fm.urls(for: .desktopDirectory, in: .userDomainMask)[0]
+        let items = (try? fm.contentsOfDirectory(at: desktop, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey], options: [.skipsHiddenFiles])) ?? []
+        return items.filter { u in
+            let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            guard v?.isDirectory == true, v?.isPackage != true else { return false }
+            if fm.fileExists(atPath: u.appendingPathComponent(".git").path) { return false }
+            return ours.contains(u.path) || !fm.fileExists(atPath: u.appendingPathComponent("Icon\r").path)
+        }.map(\.path).sorted()
+    }
+}
+
 /// Puts a look on the Mac and takes it off again. Every change is to a setting the user can make in System Settings.
 @MainActor
 final class Stylist {
@@ -49,7 +85,7 @@ final class Stylist {
 
     struct Parts: OptionSet {
         let rawValue: Int
-        static let wallpaper = Parts(rawValue: 1), appearance = Parts(rawValue: 2), accent = Parts(rawValue: 4), terminal = Parts(rawValue: 8), dock = Parts(rawValue: 16)
+        static let wallpaper = Parts(rawValue: 1), appearance = Parts(rawValue: 2), accent = Parts(rawValue: 4), terminal = Parts(rawValue: 8), dock = Parts(rawValue: 16), folders = Parts(rawValue: 32)
     }
 
     static func screenID(_ s: NSScreen) -> String { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { "\($0)" } ?? s.localizedName }
@@ -76,6 +112,7 @@ final class Stylist {
         if parts.contains(.terminal) {
             b.terminal = [app("com.apple.Terminal", "Default Window Settings") as? String ?? "Basic", app("com.apple.Terminal", "Startup Window Settings") as? String ?? "Basic"]
         }
+        if parts.contains(.folders) { b.folders = FolderTint.folders(skipping: before?.folders ?? []) }
         if parts.contains(.dock) { b.dock = ["autohide": app("com.apple.dock", "autohide") as? Bool, "show-recents": app("com.apple.dock", "show-recents") as? Bool] }
         return b
     }
@@ -104,6 +141,12 @@ final class Stylist {
             announceAccent()
         }
         if parts.contains(.terminal) { installTerminal(look) }
+        if parts.contains(.folders) {
+            let icon = FolderTint.icon(look)
+            for path in before?.folders ?? [] where FileManager.default.fileExists(atPath: path) {
+                if !NSWorkspace.shared.setIcon(icon, forFile: path) { problems.append("The folder \((path as NSString).lastPathComponent) could not be coloured") }
+            }
+        }
         if parts.contains(.dock) {
             setApp("com.apple.dock", "autohide", true)
             setApp("com.apple.dock", "show-recents", false)
@@ -132,6 +175,7 @@ final class Stylist {
             setApp("com.apple.Terminal", "Default Window Settings", t[0])
             setApp("com.apple.Terminal", "Startup Window Settings", t[1])
         }
+        for path in b.folders ?? [] where FileManager.default.fileExists(atPath: path) { NSWorkspace.shared.setIcon(nil, forFile: path) }
         if let d = b.dock {
             for (k, v) in d { setApp("com.apple.dock", k, v ?? nil) }
             restartDock()
@@ -217,20 +261,24 @@ final class LooksModel: ObservableObject {
     @AppStorage private var accent: Bool
     @AppStorage private var terminal: Bool
     @AppStorage private var dock: Bool
+    @AppStorage private var folders: Bool
 
     init(_ d: UserDefaults) {
         stylist = Stylist(d)
         look = d.string(forKey: "look") ?? "midnight"
-        backdrop = d.string(forKey: "backdrop") ?? "glow"
+        backdrop = d.string(forKey: "backdrop") ?? "look"
         _wallpaper = AppStorage(wrappedValue: true, "part.wallpaper", store: d)
         _appearance = AppStorage(wrappedValue: true, "part.appearance", store: d)
         _accent = AppStorage(wrappedValue: true, "part.accent", store: d)
         _terminal = AppStorage(wrappedValue: true, "part.terminal", store: d)
         _dock = AppStorage(wrappedValue: false, "part.dock", store: d)
+        _folders = AppStorage(wrappedValue: true, "part.folders", store: d)
     }
 
     var chosen: Look { Look.find(look) ?? Look.all[0] }
-    var chosenBackdrop: Backdrop { Backdrop(rawValue: backdrop) ?? .glow }
+    /// "look": the wallpaper the look was made with.
+    var chosenBackdrop: Backdrop { Backdrop(rawValue: backdrop) ?? chosen.backdrop }
+    func backdrop(of l: Look) -> Backdrop { Backdrop(rawValue: backdrop) ?? l.backdrop }
     var canUndo: Bool { stylist.before != nil }
 
     func choose(_ id: String) {
@@ -262,6 +310,7 @@ final class LooksModel: ObservableObject {
         if accent { parts.insert(.accent) }
         if terminal { parts.insert(.terminal) }
         if dock { parts.insert(.dock) }
+        if folders { parts.insert(.folders) }
         busy = true
         let problems = stylist.apply(chosen, chosenBackdrop, parts)
         busy = false
@@ -280,6 +329,58 @@ final class LooksModel: ObservableObject {
     }
 }
 
+/// A look as a small picture: its wallpaper, a clock in its letters and its colours.
+struct LookTile: View {
+    @ObservedObject var model: LooksModel
+    let look: Look
+    var chosen: Bool { look.id == model.look }
+
+    var body: some View {
+        let design: Font.Design = [.rounded: .rounded, .plain: .default, .serif: .serif, .mono: .monospaced][look.typeface]!
+        let weight: Font.Weight = [.thin, .light, .regular, .medium][look.weight]
+        let ink = look.dark ? Color(white: 0.96) : Color(white: 0.12)
+        Button { model.choose(look.id) } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                ZStack(alignment: .topLeading) {
+                    Group {
+                        if let t = model.thumbnail(look, model.backdrop(of: look)) { Image(nsImage: t).resizable() } else { LinearGradient(colors: look.sky.map(\.color), startPoint: .top, endPoint: .bottom) }
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("9:41").font(.system(size: 22, weight: weight, design: design)).foregroundStyle(ink)
+                        Text("Fri 4").font(.system(size: 9, weight: .semibold, design: design)).foregroundStyle(look.oneColour ? ink.opacity(0.7) : look.accent2.color)
+                    }
+                    .padding(.horizontal, 7).padding(.vertical, 5)
+                    .background {
+                        let r = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        switch look.card {
+                        case .glass: r.fill(.white.opacity(look.dark ? 0.08 : 0.35)).overlay(r.strokeBorder(.white.opacity(look.dark ? 0.15 : 0.5)))
+                        case .tinted: r.fill(look.background.color.opacity(0.8)).overlay(r.strokeBorder(look.accent.color.opacity(0.25)))
+                        case .outline: r.strokeBorder(look.accent.color.opacity(0.6))
+                        case .clear: EmptyView()
+                        }
+                    }
+                    .padding(7)
+                }
+                .frame(height: 74)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    HStack(spacing: 3) {
+                        Circle().fill(look.accent.color).frame(width: 8, height: 8)
+                        if !look.oneColour { Circle().fill(look.accent2.color).frame(width: 8, height: 8) }
+                    }
+                    .padding(6)
+                }
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(chosen ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.12)), lineWidth: chosen ? 2.5 : 1))
+                Text(look.name).font(.callout.weight(chosen ? .semibold : .regular)).padding(.leading, 2)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(look.name), \(look.dark ? "dark" : "light"), \(look.oneColour ? "one colour" : "two colours")")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
 struct LooksSettings: View {
     @ObservedObject var model: LooksModel
     @AppStorage("part.wallpaper") private var wallpaper = true
@@ -287,33 +388,28 @@ struct LooksSettings: View {
     @AppStorage("part.accent") private var accent = true
     @AppStorage("part.terminal") private var terminal = true
     @AppStorage("part.dock") private var dock = false
+    @AppStorage("part.folders") private var folders = true
+
+    private func grid(_ looks: [Look]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 10)], spacing: 12) { ForEach(looks) { LookTile(model: model, look: $0) } }
+            .padding(.vertical, 2)
+    }
+
+    private var about: String {
+        let l = model.chosen
+        let letters = ["rounded": "Rounded", "plain": "Plain", "serif": "Serif", "mono": "Mono"][l.typeface.rawValue]!
+        return "\(letters) letters, \(l.card.title.lowercased()) cards, \(l.oneColour ? "one colour" : "two colours"); widgets at the \(l.spot.title.lowercased())."
+    }
 
     var body: some View {
+        Section("Dark") { grid(Look.all.filter(\.dark)) }
+        Section("Light") { grid(Look.all.filter { !$0.dark }) }
         Section {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
-                ForEach(Look.all) { l in
-                    Button { model.choose(l.id) } label: {
-                        VStack(spacing: 4) {
-                            Group {
-                                if let t = model.thumbnail(l, model.chosenBackdrop) { Image(nsImage: t).resizable() } else { LinearGradient(colors: l.sky.map(\.color), startPoint: .top, endPoint: .bottom) }
-                            }
-                            .frame(height: 60)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(l.id == model.look ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.12)), lineWidth: l.id == model.look ? 2.5 : 1))
-                            Text(l.name).font(.callout.weight(l.id == model.look ? .semibold : .regular))
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(l.name), \(l.dark ? "dark" : "light")")
-                    .accessibilityAddTraits(l.id == model.look ? .isSelected : [])
-                }
-            }
+            LabeledContent(model.chosen.name) { Text(about).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
             Picker("Wallpaper", selection: Binding(get: { model.backdrop }, set: { model.chooseBackdrop($0) })) {
+                Text("As the look").tag("look")
                 ForEach(Backdrop.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
             }
-            .pickerStyle(.segmented)
-        } header: {
-            Text("Choose a look")
         } footer: {
             Text("Everything is drawn by Combo for the size of your screen; nothing is downloaded.").foregroundStyle(.secondary)
         }
@@ -322,6 +418,7 @@ struct LooksSettings: View {
             Toggle(model.chosen.dark ? "Dark mode" : "Light mode", isOn: $appearance)
             Toggle("Accent colour of macOS", isOn: $accent)
             Toggle(isOn: $terminal) { Text("Terminal colours"); Text("A profile for new Terminal windows, with 16 readable colours") }
+            Toggle(isOn: $folders) { Text("Folders on the desktop"); Text("In the colour of the look; Git folders and folders with an icon of their own are left alone") }
             Toggle(isOn: $dock) { Text("A quiet Dock"); Text("Hides by itself, without recent apps") }
             HStack {
                 Button("Apply \(model.chosen.name)") { model.apply() }.keyboardShortcut(.defaultAction).disabled(model.busy)
@@ -333,7 +430,7 @@ struct LooksSettings: View {
         } header: {
             Text("What to change")
         } footer: {
-            Text("Undo brings back the wallpaper, mode, accent, Terminal profile and Dock you had before the first look. The wallpaper changes on the current desktop of each screen. Dark mode asks once for permission to use System Events.").foregroundStyle(.secondary)
+            Text("The widgets and Combo always follow the look. Undo brings back the wallpaper, mode, accent, Terminal profile, folders and Dock you had before the first look. Dark mode asks once for permission to use System Events, and colouring folders once for the Desktop folder.").foregroundStyle(.secondary)
         }
     }
 }

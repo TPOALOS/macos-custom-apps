@@ -315,3 +315,34 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
     let again = try JSONDecoder().decode(Before.self, from: JSONEncoder().encode(m))
     #expect(again == m)
 }
+
+@Test func widgetsStayInProportionAndOnScreen() {
+    for screen in [CGRect(x: 0, y: 0, width: 1440, height: 875), CGRect(x: 0, y: 0, width: 1512, height: 944), CGRect(x: 0, y: 0, width: 2560, height: 1410), CGRect(x: 1920, y: 40, width: 1280, height: 760)] {
+        for size in [0.85, 1, 1.2] {
+            let u = WidgetLayout.unit(screen, size: size)
+            for spot in Spot.allCases {
+                for kinds in [WidgetLayout.order, ["clock", "calendar"], ["battery"], ["clock", "battery", "system"], ["calendar", "system"]] {
+                    let f = WidgetLayout.frames(kinds, in: screen, spot: spot, unit: u)
+                    #expect(Set(f.keys) == Set(kinds))
+                    for (k, r) in f {
+                        #expect(screen.contains(r), "\(k) \(spot) leaves \(screen): \(r)")
+                        // every side is a whole number of units and gaps
+                        #expect(r.size == WidgetLayout.size(k, u))
+                    }
+                    let list = Array(f.values)
+                    for i in list.indices { for j in list.indices where i < j { #expect(!list[i].insetBy(dx: 1, dy: 1).intersects(list[j]), "\(spot) \(kinds) overlap") } }
+                    if spot != .left { #expect(f.values.allSatisfy { $0.maxX < screen.maxX - u }, "the right side is for the icons") }
+                }
+            }
+        }
+    }
+    #expect(WidgetLayout.size("calendar", 100) == CGSize(width: 210, height: 210))
+    #expect(WidgetLayout.size("clock", 100).width == WidgetLayout.size("calendar", 100).width)
+}
+
+@Test func foldersAddUp() {
+    var a = Before(); a.folders = ["/x"]
+    var b = Before(); b.folders = ["/y", "/x"]
+    #expect(a.merged(with: b).folders == ["/x", "/y"])
+    #expect(Before().merged(with: Before()).folders == nil)
+}

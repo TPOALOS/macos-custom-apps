@@ -57,7 +57,7 @@ struct Part: Identifiable {
         Part(id: "mathpad", name: "MathPad", summary: "A calculator for maths and physics", symbol: "function", group: .study, how: "Press \u{2303}\u{2325}M for a calculator with the functions of maths and the constants of physics.") { MathPadFeature(store: $0) },
         Part(id: "cardbox", name: "CardBox", summary: "Cards to learn, again and again", symbol: "rectangle.on.rectangle", group: .study, how: "Press \u{2303}\u{2325}F to learn with cards that come back just before you would forget them.") { CardBoxFeature(store: $0) },
         Part(id: "looks", name: "Looks", summary: "Ready-made looks for the whole Mac", symbol: "paintbrush", group: .desk,
-             how: "Choose a look and press Apply: the wallpaper, dark or light mode, the accent of macOS and the Terminal change together. Undo brings everything back.") { LooksFeature(store: $0) },
+             how: "Choose a look and press Apply: the wallpaper, dark or light mode, the accent of macOS, the Terminal and the folders on the desktop change together, and the widgets and Combo follow it. Undo brings everything back.") { LooksFeature(store: $0) },
         Part(id: "widgets", name: "Widgets", summary: "A clock, a calendar and more on the desktop", symbol: "square.grid.2x2", group: .desk,
              how: "Small cards on the wallpaper, under every window. Turn on the ones you want; Arrange lets you drag them.") { WidgetsFeature(store: $0) },
         Part(id: "breaktime", name: "BreakTime", summary: "Reminds of breaks, without a sound", symbol: "eyes", group: .study, how: "Reminds you now and then to look away from the screen for a moment.", standard: false) { BreakTimeFeature(store: $0) },
