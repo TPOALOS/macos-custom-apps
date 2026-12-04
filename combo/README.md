@@ -22,7 +22,7 @@ All the apps of this repository in one, and eight more: one icon in the menu bar
 | | StudyPal | a study timer with a little friend on the screen: Pip the sprout, Mochi the cat or Hana, ⌃⌥P; rounds by subject, days in a row, and a focus mode that hides distracting apps |
 | | MathPad | a calculator for maths and physics, with the constants of physics, ⌃⌥M |
 | | CardBox | cards to learn, which come back after 1, 3, 7 and 16 days, ⌃⌥F; ready-made physics and maths decks |
-| | Timetable | the lessons of your week; the menu and a widget show the lesson now and the next |
+| | Timetable | your week as a calendar: click a time and write what you do then; the menu and a widget show what is now and next |
 
 ```bash
 scripts/build.sh combo && open combo/Combo.app        # from the top folder

@@ -27,13 +27,45 @@ public struct Timetable: Codable, Equatable, Sendable {
     public mutating func add(_ l: Lesson) -> Bool {
         var l = l
         l.name = l.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !l.name.isEmpty, (1...7).contains(l.weekday), l.start >= 0, l.end <= 24 * 60, l.start < l.end, lessons.count < 300 else { return false }
+        guard !l.name.isEmpty, (1...7).contains(l.weekday), l.start >= 0, l.end <= 24 * 60, l.start < l.end, lessons.count < 300,
+              !overlaps(l.weekday, l.start, l.end) else { return false }
         lessons.append(l)
         lessons.sort { ($0.weekday, $0.start) < ($1.weekday, $1.start) }
         return true
     }
 
     public mutating func remove(_ id: UUID) { lessons.removeAll { $0.id == id } }
+
+    /// Whether another lesson of that day takes any of this time.
+    public func overlaps(_ weekday: Int, _ start: Int, _ end: Int, except: UUID? = nil) -> Bool {
+        lessons.contains { $0.id != except && $0.weekday == weekday && $0.start < end && start < $0.end }
+    }
+
+    /// The longest a lesson starting then can last before the next one of that day.
+    public func room(_ weekday: Int, from start: Int, except: UUID? = nil) -> Int {
+        let next = lessons.filter { $0.id != except && $0.weekday == weekday && $0.start >= start }.map(\.start).min() ?? 24 * 60
+        return next - start
+    }
+
+    /// A new name or time; refused when it would overlap another lesson.
+    @discardableResult
+    public mutating func update(_ id: UUID, name: String, start: Int, end: Int) -> Bool {
+        guard let i = lessons.firstIndex(where: { $0.id == id }) else { return false }
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, start >= 0, end <= 24 * 60, start < end, !overlaps(lessons[i].weekday, start, end, except: id) else { return false }
+        (lessons[i].name, lessons[i].start, lessons[i].end) = (n, start, end)
+        lessons.sort { ($0.weekday, $0.start) < ($1.weekday, $1.start) }
+        return true
+    }
+
+    /// The lessons of one day, again on another; what would overlap is left out. -> how many were copied.
+    @discardableResult
+    public mutating func copy(day from: Int, to: Int) -> Int {
+        guard from != to else { return 0 }
+        return day(from).filter { add(Lesson($0.name, weekday: to, start: $0.start, end: $0.end)) }.count
+    }
+
+    public mutating func clear(day weekday: Int) { lessons.removeAll { $0.weekday == weekday } }
 
     public func day(_ weekday: Int) -> [Lesson] { lessons.filter { $0.weekday == weekday } }
 

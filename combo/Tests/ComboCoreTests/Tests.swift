@@ -435,3 +435,25 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
     #expect(again == 0)          // not twice
     #expect(deck.subjects == ["Physics"])
 }
+
+@Test func lessonsDoNotOverlap() {
+    var t = Timetable([Lesson("Physics", weekday: 2, start: 540, end: 580), Lesson("Maths", weekday: 2, start: 600, end: 640)])
+    let clash = t.add(Lesson("Art", weekday: 2, start: 570, end: 610))
+    #expect(!clash)
+    let touching = t.add(Lesson("Break", weekday: 2, start: 580, end: 600))
+    #expect(touching)
+    #expect(t.room(2, from: 640) == 24 * 60 - 640)
+    #expect(t.room(2, from: 500) == 40)
+    let id = t.lessons.first { $0.name == "Physics" }!.id
+    let longer = t.update(id, name: "Physics", start: 540, end: 590)
+    #expect(!longer)                                       // would run into the break
+    let renamed = t.update(id, name: "  Fizik ", start: 530, end: 580)
+    #expect(renamed)
+    #expect(t.day(2).map(\.name) == ["Fizik", "Break", "Maths"])
+    let copied = t.copy(day: 2, to: 3)
+    #expect(copied == 3 && t.day(3).count == 3)
+    let again = t.copy(day: 2, to: 3)
+    #expect(again == 0)
+    t.clear(day: 2)
+    #expect(t.day(2).isEmpty && t.day(3).count == 3)
+}
