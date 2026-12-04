@@ -28,7 +28,7 @@ public enum Theme {
     static func colour(dark: Bool) -> Color { colour(chosen, dark: dark) }
 
     /// A little warmer than the grey of the system.
-    static let background = NSColor(name: nil) { a in
+    public static let background = NSColor(name: nil) { a in
         a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(srgbRed: 0.118, green: 0.118, blue: 0.122, alpha: 1) : NSColor(srgbRed: 0.965, green: 0.963, blue: 0.957, alpha: 1)
     }
 
@@ -38,7 +38,7 @@ public enum Theme {
         apply(to: w)
     }
 
-    @MainActor static func apply(to w: NSWindow) {
+    @MainActor public static func apply(to w: NSWindow) {
         switch UserDefaults.standard.string(forKey: "theme.look") {
         case "light": w.appearance = NSAppearance(named: .aqua)
         case "dark": w.appearance = NSAppearance(named: .darkAqua)

@@ -38,7 +38,8 @@ struct Part: Identifiable {
 
     /// The same app, running by itself.
     var alone: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.tpoalos.\(id)").isEmpty }
-    var store: UserDefaults { UserDefaults(suiteName: "io.github.tpoalos.combo.\(id)") ?? .standard }
+    var suite: String { "io.github.tpoalos.combo.\(id)" }
+    var store: UserDefaults { UserDefaults(suiteName: suite) ?? .standard }
 
     static func of(_ g: Category) -> [Part] { all.filter { $0.group == g } }
 

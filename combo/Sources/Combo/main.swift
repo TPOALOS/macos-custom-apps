@@ -76,6 +76,32 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var shown = MenuIcon.comb
     private let observers = Observers()
     private lazy var window = SettingsWindow("Combo Settings") { [unowned self] in AnyView(SettingsView(parts: parts)) }
+    private var palette: Palette!
+    private var welcomeWindow: NSWindow?
+
+    /// Opens the settings at a page: "general", "shortcuts" or the id of an app.
+    func open(_ page: String?) {
+        window.show()
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .comboPage, object: page) }
+    }
+
+    func welcome() {
+        if let w = welcomeWindow { w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
+        let w = NSWindow(contentViewController: NSHostingController(rootView: WelcomeView(parts: parts) { [weak self] in
+            self?.welcomeWindow?.close()
+            self?.welcomeWindow = nil
+        }.modifier(Themed())))
+        w.styleMask = [.titled, .closable, .fullSizeContentView]
+        w.titlebarAppearsTransparent = true
+        w.title = "Welcome to Combo"
+        w.backgroundColor = Theme.background
+        w.isReleasedWhenClosed = false
+        Theme.apply(to: w)
+        w.center()
+        welcomeWindow = w
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -89,7 +115,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.show(awake: self.awake)
         }
         parts.startAll()
-        if Choice(.standard).isFirstStart() { window.show() }
+        palette = Palette(parts: parts, open: { [weak self] in self?.open($0) }, welcome: { [weak self] in self?.welcome() })
+        SettingsView.palette = palette.shortcut
+        SettingsView.welcome = { [weak self] in self?.welcome() }
+        if Choice(.standard).isFirstStart() { welcome() }
+        Updates.shared.check()
     }
 
     func applicationWillTerminate(_ notification: Notification) { parts.stopAll() }
@@ -130,6 +160,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         for g in Category.allCases where Part.of(g).contains(where: { parts.running[$0.id] != nil }) { menu.addItem(sub(g.title, g.symbol, .group(g))) }
         if menu.items.isEmpty { menu.addItem(Agent.item("All apps are off", nil, nil)) }
+        if let f = Updates.shared.found {
+            menu.addItem(.separator())
+            menu.addItem(ActionItem("Combo \(f.version) Is Out\u{2026}", symbol: "arrow.down.circle", action: { Updates.shared.openPage() }))
+        }
+        menu.addItem(.separator())
+        let find = ActionItem("Find Anything\u{2026}", symbol: "magnifyingglass", action: { [weak self] in self?.palette.toggle() })
+        palette.shortcut.shortcut?.show(in: find)
+        menu.addItem(find)
         Agent.addFooter(to: menu, name: "Combo") { [weak self] in self?.window.show() }
     }
 }

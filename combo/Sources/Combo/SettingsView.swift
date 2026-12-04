@@ -11,6 +11,12 @@ struct SettingsView: View {
     @AppStorage("menuQuick") private var quick = false
     @AppStorage("menuIcon") private var menuIcon = "comb"
     @AppStorage("desk.look") private var lookID = ""
+    @AppStorage("update.auto") private var updateAuto = true
+    @ObservedObject private var updates = Updates.shared
+    @State private var said: String?
+    /// Set by the app: the palette's shortcut, the welcome.
+    static var palette: HotKey?
+    static var welcome: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 0) {
@@ -52,6 +58,10 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 690, height: Self.height)
+        .onReceive(NotificationCenter.default.publisher(for: .comboPage)) { n in
+            query = ""
+            page = n.object as? String ?? "general"
+        }
     }
 
     /// Never taller than the screen: a window cut by the bottom of the screen hides the top of its list.
@@ -79,6 +89,9 @@ struct SettingsView: View {
                     Text("Also list them at the top of the menu")
                     Text("Otherwise the menu has one line for each kind of app")
                 }
+            }
+            if let k = Self.palette {
+                Section("Combo") { ShortcutRow("Find anything Combo can do", k, clash: k.shortcut.flatMap { owners[$0] }?.first) }
             }
             ForEach(Category.allCases) { g in
                 let rows = all.filter { $0.0.group == g }
@@ -193,6 +206,46 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             } header: {
                 Text("Theme")
+            }
+            Section {
+                HStack {
+                    Label("Find anything", systemImage: "magnifyingglass")
+                    Spacer()
+                    Text(Self.palette?.shortcut?.text ?? "\u{2303}\u{2325}K").foregroundStyle(.secondary).monospaced()
+                }
+                HStack {
+                    Button("Show the Welcome") { Self.welcome() }
+                    Spacer()
+                    Button("Back Up\u{2026}") { said = Backups.save(parts: parts) }
+                    Button("Restore\u{2026}") { said = Backups.restore(parts: parts) }
+                }
+                if let said { Text(said).font(.callout).foregroundStyle(.secondary) }
+            } header: {
+                Text("Help and backup")
+            } footer: {
+                Text("A backup holds the settings of every app in Combo: looks, widgets, timetable, cards, notes and study rounds.").font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                if let f = updates.found {
+                    HStack {
+                        Label("Combo \(f.version) is out", systemImage: "arrow.down.circle.fill").foregroundStyle(.tint)
+                        Spacer()
+                        Button("Download") { updates.openPage() }.buttonStyle(Filled())
+                    }
+                }
+                HStack {
+                    Text("Combo \(Updates.current.description)")
+                    Spacer()
+                    if updates.checking { ProgressView().controlSize(.small) }
+                    Button("Check Now") { updates.check(force: true) }.disabled(updates.checking)
+                }
+                Toggle(isOn: $updateAuto) {
+                    Text("Look for new versions once a day")
+                    Text("Asks GitHub for the list of Combo releases; nothing about this Mac is sent")
+                }
+                if let s = updates.said { Text(s).font(.callout).foregroundStyle(.secondary) }
+            } header: {
+                Text("Versions")
             }
             ForEach(Category.allCases) { g in
                 Section(g.title) {

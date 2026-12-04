@@ -30,6 +30,10 @@ scripts/build.sh combo && open combo/Combo.app        # from the top folder
 
 The menu has one line for each kind of app: Study, Typing and Text, Screen and Windows, This Mac. Everything else, and what each app does, is in the settings. The settings can be searched, and one page lists every shortcut and shows two that are the same. The look, the colour and the icon in the menu bar can be changed. The icon is filled while the Mac is kept awake. NetMeter keeps its own place in the menu bar.
 
+Press ⌃⌥K and type a few letters to find anything Combo can do: what the menus of the apps offer, their settings, turning them on and off.
+On the first start a welcome asks in three steps for a look, the widgets and the apps; it can be shown again in the settings. Back Up writes
+the settings of every app to one file, and Restore brings them back on this or another Mac.
+
 Quit the single apps before you use Combo, or both will answer to the same shortcuts. Combo keeps its own settings, and asks for a permission
 when the app that needs it is used. What each app may see and do is in its own README.
 
@@ -38,6 +42,6 @@ the settings of Combo, on this Mac and not encrypted. BreakTime looks only at ho
 MathPad and CardBox keep their history and cards in the settings of Combo, on this Mac. Looks draws its wallpapers itself, for the size
 of each screen, and writes them to ~/Library/Application Support/Combo; it changes only settings that System Settings also changes,
 keeps how they were, and Undo puts them back. Dark mode goes through System Events, which macOS asks about once. It does not change
-the icons of other apps: that would alter their bundles. StudyPal counts the rounds of the day and makes no sound. None of them uses the network.
+the icons of other apps: that would alter their bundles. StudyPal counts the rounds of the day and makes no sound. None of them uses the network. Combo itself asks GitHub once a day for the list of its releases, sending nothing about the Mac, and shows when a newer one is out; this can be turned off in the settings, and it never installs anything by itself.
 
 MIT licensed.

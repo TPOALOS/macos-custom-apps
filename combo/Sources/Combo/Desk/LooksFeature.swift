@@ -552,6 +552,12 @@ final class LooksFeature: NSObject, Feature {
     func start() {}
     func stop() {}
 
+    /// Puts a look on the Mac with the parts chosen under Looks.
+    func use(_ id: String) {
+        model.choose(id)
+        model.apply()
+    }
+
     func fill(_ menu: NSMenu) {
         for l in Look.all {
             let i = ActionItem(l.name) { [weak self] in

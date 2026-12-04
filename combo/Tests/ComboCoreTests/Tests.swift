@@ -457,3 +457,44 @@ private func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 1e-12 * max(
     t.clear(day: 2)
     #expect(t.day(2).isEmpty && t.day(3).count == 3)
 }
+
+@Test func findingCommands() {
+    let items = [("Start Focus", "StudyPal"), ("Midnight", "Looks"), ("Learn", "CardBox"), ("Keep Awake for 1 Hour", "StayUp"), ("Open MathPad Settings", "MathPad"), ("Çalışma", "StudyPal")]
+    #expect(Finder.rank("focus", items).first == 0)
+    #expect(Finder.rank("mid", items) == [1])
+    #expect(Finder.rank("cards", items).isEmpty)
+    #expect(Finder.rank("cardbox", items) == [2])
+    #expect(Finder.rank("awake hour", items) == [3])
+    #expect(Finder.rank("calisma", items) == [5])                     // without the Turkish letters
+    #expect(Finder.rank("", items).count == items.count)
+    #expect(Set(Finder.rank("study", items)) == [0, 5])                 // by the name of the app
+}
+
+@Test func versions() throws {
+    #expect(Version("0.12.1")! < Version("0.13")!)
+    #expect(Version("0.9.0")! < Version("0.10.0")!)
+    #expect(Version("combo-v1.0")! == Version("1.0.0")!)
+    #expect(Version("1.x") == nil && Version("") == nil)
+    let json = """
+    [{"tag_name": "combo-v0.14.0", "draft": false, "prerelease": true, "html_url": "https://github.com/a/b/releases/tag/combo-v0.14.0"},
+     {"tag_name": "combo-v0.13.0", "draft": false, "prerelease": false, "html_url": "https://github.com/a/b/releases/tag/combo-v0.13.0"},
+     {"tag_name": "notchplay-v9.0", "draft": false, "prerelease": false, "html_url": "https://github.com/a/b/releases/tag/notchplay-v9.0"},
+     {"tag_name": "combo-v0.12.1", "draft": false, "prerelease": false, "html_url": "https://github.com/a/b/releases/tag/combo-v0.12.1"}]
+    """.data(using: .utf8)!
+    let n = try #require(Version.newer(in: json, than: Version("0.12.1")!))
+    #expect(n.version == Version("0.13.0")! && n.page.hasSuffix("combo-v0.13.0"))
+    #expect(Version.newer(in: json, than: Version("0.13.0")!) == nil)
+    #expect(Version.newer(in: Data("nonsense".utf8), than: Version("0.1")!) == nil)
+}
+
+@Test func backups() throws {
+    let data = try Backup.make(apps: ["timetable": ["lessons": Data([1, 2, 3]), "length": 45], "evil": ["x": 1]],
+                               app: ["on.studypal": true, "theme.look": "dark", "NSWindow Frame x": "1 2 3 4", "desk.look": "ink"], version: "0.13.0", now: Date())
+    let back = try Backup.read(data, known: ["timetable", "studypal"])
+    #expect(back.apps.keys.sorted() == ["timetable"])
+    #expect(back.apps["timetable"]?["lessons"] as? Data == Data([1, 2, 3]))
+    #expect(back.apps["timetable"]?["length"] as? Int == 45)
+    #expect(back.app.keys.sorted() == ["desk.look", "on.studypal", "theme.look"])
+    #expect(back.version == "0.13.0")
+    #expect(throws: Backup.Problem.notABackup) { try Backup.read(Data("<plist><dict/></plist>".utf8), known: []) }
+}
