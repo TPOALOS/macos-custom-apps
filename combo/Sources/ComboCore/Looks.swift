@@ -139,30 +139,38 @@ public struct Look: Identifiable, Sendable {
 
     public static let all = [
         // dark
-        Look("midnight", "Midnight", dark: true, sky: [0x1B2340, 0x0B1020], accent: 0x7AA2F7, second: 0xBB9AF7, systemAccent: 4, type: .rounded, card: .glass, weight: 0, backdrop: .glow),
-        Look("graphite", "Graphite", dark: true, sky: [0x2A2A2D, 0x121214], accent: 0xB9BDC4, systemAccent: -1, type: .plain, card: .tinted, weight: 1, backdrop: .plain, spot: .centre),
-        Look("mono", "Mono", dark: true, sky: [0x1C1C1C, 0x050505], accent: 0xEDEDED, systemAccent: -1, type: .mono, card: .outline, weight: 2, backdrop: .lines, spot: .centre),
-        Look("forest", "Forest", dark: true, sky: [0x1F3A2C, 0x0D1A13], accent: 0x8FD19E, second: 0xE6D3A3, systemAccent: 3, type: .serif, card: .tinted, weight: 1, backdrop: .lines),
-        Look("ocean", "Ocean", dark: true, sky: [0x0F3A4A, 0x061820], accent: 0x6FD3E0, second: 0x7AA2F7, systemAccent: 4, type: .rounded, card: .glass, weight: 0, backdrop: .waves),
-        Look("aurora", "Aurora", dark: true, sky: [0x10202A, 0x06090F], accent: 0x5EEAD4, second: 0xA78BFA, systemAccent: 5, type: .rounded, card: .glass, weight: 0, backdrop: .orbs, spot: .bottom),
-        Look("fjord", "Fjord", dark: true, sky: [0x2B3440, 0x151A21], accent: 0xA3BFD9, second: 0xD8DEE9, systemAccent: 4, type: .plain, card: .outline, weight: 1, backdrop: .waves, spot: .centre),
-        Look("rose", "Ros\u{e9}", dark: true, sky: [0x3A1E3A, 0x170E19], accent: 0xF2A7C3, second: 0xC9A7F2, systemAccent: 6, type: .rounded, card: .glass, weight: 1, backdrop: .orbs, spot: .bottom),
-        Look("sunset", "Sunset", dark: true, sky: [0x2D1B3D, 0x120A1C], accent: 0xFF9E64, second: 0xF7768E, systemAccent: 1, type: .rounded, card: .glass, weight: 1, backdrop: .glow),
-        Look("ember", "Ember", dark: true, sky: [0x3A2218, 0x140C09], accent: 0xF0A868, second: 0xE86F5C, systemAccent: 1, type: .plain, card: .tinted, weight: 2, backdrop: .glow),
-        Look("espresso", "Espresso", dark: true, sky: [0x2B1D16, 0x120C09], accent: 0xD9B38C, second: 0xF2E6D8, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .plain),
-        Look("dusk", "Dusk", dark: true, sky: [0x2A2340, 0x0F0C1A], accent: 0xD7B4FF, second: 0xFFC58F, systemAccent: 5, type: .rounded, card: .glass, weight: 0, backdrop: .mesh),
-        Look("ink", "Ink", dark: true, sky: [0x101820, 0x05080C], accent: 0x9CC9FF, systemAccent: 4, type: .mono, card: .outline, weight: 1, backdrop: .rings, spot: .centre),
-        Look("moss", "Moss", dark: true, sky: [0x23281C, 0x0E110B], accent: 0xC5D86D, second: 0x8FB996, systemAccent: 3, type: .serif, card: .tinted, weight: 1, backdrop: .rings, spot: .bottom),
+        Look("midnight", "Midnight", dark: true, sky: [0x1E2A55, 0x111734, 0x080B18], accent: 0x7AA2F7, second: 0xBB9AF7, systemAccent: 4, type: .rounded, card: .glass, weight: 0, backdrop: .glow),
+        Look("nebula", "Nebula", dark: true, sky: [0x26154A, 0x140B2C, 0x070414], accent: 0xE27CFF, second: 0x6C8CFF, systemAccent: 5, type: .rounded, card: .glass, weight: 0, backdrop: .silk, spot: .bottom),
+        Look("abyss", "Abyss", dark: true, sky: [0x07343F, 0x041D26, 0x020A0F], accent: 0x3FE0C5, second: 0x2E8BFF, systemAccent: 4, type: .plain, card: .glass, weight: 0, backdrop: .silk, spot: .centre),
+        Look("aurora", "Aurora", dark: true, sky: [0x0E2A33, 0x0A1520, 0x05070D], accent: 0x5EEAD4, second: 0xA78BFA, systemAccent: 5, type: .rounded, card: .glass, weight: 0, backdrop: .orbs, spot: .bottom),
+        Look("canyon", "Canyon", dark: true, sky: [0x3D2030, 0x22121C, 0x0E080C], accent: 0xFF8A5B, second: 0xFFC46B, systemAccent: 1, type: .rounded, card: .glass, weight: 1, backdrop: .dunes, spot: .left),
+        Look("sunset", "Sunset", dark: true, sky: [0x3A1E4A, 0x231236, 0x0F0819], accent: 0xFF9E64, second: 0xF7768E, systemAccent: 1, type: .rounded, card: .glass, weight: 1, backdrop: .glow),
+        Look("noir", "Noir", dark: true, sky: [0x1A191C, 0x0C0B0D, 0x040405], accent: 0xD8B86A, systemAccent: 2, type: .serif, card: .outline, weight: 0, backdrop: .rings, spot: .centre),
+        Look("graphite", "Graphite", dark: true, sky: [0x303135, 0x1A1B1E, 0x0E0E10], accent: 0xB9BDC4, systemAccent: -1, type: .plain, card: .tinted, weight: 1, backdrop: .plain, spot: .centre),
+        Look("mono", "Mono", dark: true, sky: [0x1E1E1E, 0x0E0E0E, 0x050505], accent: 0xEDEDED, systemAccent: -1, type: .mono, card: .outline, weight: 2, backdrop: .lines, spot: .centre),
+        Look("ocean", "Ocean", dark: true, sky: [0x0E4558, 0x082A38, 0x041219], accent: 0x6FD3E0, second: 0x7AA2F7, systemAccent: 4, type: .rounded, card: .glass, weight: 0, backdrop: .waves),
+        Look("forest", "Forest", dark: true, sky: [0x234634, 0x12271C, 0x08120D], accent: 0x8FD19E, second: 0xE6D3A3, systemAccent: 3, type: .serif, card: .tinted, weight: 1, backdrop: .lines),
+        Look("fjord", "Fjord", dark: true, sky: [0x36424F, 0x1E2530, 0x11151B], accent: 0xA3BFD9, second: 0xD8DEE9, systemAccent: 4, type: .plain, card: .outline, weight: 1, backdrop: .waves, spot: .centre),
+        Look("rose", "Ros\u{e9}", dark: true, sky: [0x46223F, 0x241228, 0x110A14], accent: 0xF2A7C3, second: 0xC9A7F2, systemAccent: 6, type: .rounded, card: .glass, weight: 1, backdrop: .silk, spot: .bottom),
+        Look("dusk", "Dusk", dark: true, sky: [0x2E2648, 0x19142C, 0x0B0915], accent: 0xD7B4FF, second: 0xFFC58F, systemAccent: 5, type: .rounded, card: .glass, weight: 0, backdrop: .mesh),
+        Look("ember", "Ember", dark: true, sky: [0x40251A, 0x24140E, 0x110A07], accent: 0xF0A868, second: 0xE86F5C, systemAccent: 1, type: .plain, card: .tinted, weight: 2, backdrop: .dunes),
+        Look("espresso", "Espresso", dark: true, sky: [0x2F2018, 0x1C130E, 0x0D0907], accent: 0xD9B38C, second: 0xF2E6D8, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .plain),
+        Look("ink", "Ink", dark: true, sky: [0x122030, 0x0A121B, 0x04070B], accent: 0x9CC9FF, systemAccent: 4, type: .mono, card: .outline, weight: 1, backdrop: .rings, spot: .centre),
+        Look("moss", "Moss", dark: true, sky: [0x283020, 0x161B11, 0x0A0C07], accent: 0xC5D86D, second: 0x8FB996, systemAccent: 3, type: .serif, card: .tinted, weight: 1, backdrop: .rings, spot: .bottom),
         // light
-        Look("paper", "Paper", dark: false, sky: [0xF7F7F5, 0xE4E4E0], accent: 0x55595F, systemAccent: -1, type: .plain, card: .outline, weight: 1, backdrop: .plain, spot: .centre),
-        Look("dune", "Dune", dark: false, sky: [0xF3E9DC, 0xDCC6A8], accent: 0x9A5F2B, second: 0x5E7045, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .waves),
-        Look("sakura", "Sakura", dark: false, sky: [0xFBEFF2, 0xF2D5DD], accent: 0xB8476E, second: 0x4F7A4A, systemAccent: 6, type: .rounded, card: .tinted, weight: 1, backdrop: .orbs, spot: .bottom),
-        Look("matcha", "Matcha", dark: false, sky: [0xEEF3E6, 0xD5E2C3], accent: 0x4A7339, second: 0x8A5A2B, systemAccent: 3, type: .serif, card: .tinted, weight: 2, backdrop: .lines),
-        Look("arctic", "Arctic", dark: false, sky: [0xEEF4F8, 0xD6E3EC], accent: 0x2F6BA8, second: 0x2F7F78, systemAccent: 4, type: .plain, card: .glass, weight: 0, backdrop: .glow, spot: .centre),
-        Look("ivory", "Ivory", dark: false, sky: [0xFAF7F0, 0xEDE6D8], accent: 0x7A5C3E, systemAccent: 1, type: .serif, card: .outline, weight: 0, backdrop: .rings, spot: .centre),
-        Look("coral", "Coral", dark: false, sky: [0xFFF1EC, 0xF8D9CF], accent: 0xB4473A, second: 0x2F6F73, systemAccent: 0, type: .rounded, card: .tinted, weight: 1, backdrop: .mesh),
-        Look("mint", "Mint", dark: false, sky: [0xEEF8F4, 0xD2EDE3], accent: 0x1F7A5C, second: 0x3E5FA8, systemAccent: 3, type: .plain, card: .glass, weight: 0, backdrop: .mesh, spot: .bottom),
-        Look("lavender", "Lavender", dark: false, sky: [0xF2EEF9, 0xDCD3EE], accent: 0x6A4BAE, second: 0xA04A78, systemAccent: 5, type: .rounded, card: .tinted, weight: 1, backdrop: .orbs, spot: .bottom),
+        Look("paper", "Paper", dark: false, sky: [0xFAFAF8, 0xEFEFEB, 0xE2E2DD], accent: 0x55595F, systemAccent: -1, type: .plain, card: .outline, weight: 1, backdrop: .plain, spot: .centre),
+        Look("cloud", "Cloud", dark: false, sky: [0xF8FAFF, 0xEAF0FB, 0xD9E3F5], accent: 0x3366CC, second: 0x8A5CD6, systemAccent: 4, type: .plain, card: .glass, weight: 0, backdrop: .silk, spot: .centre),
+        Look("breeze", "Breeze", dark: false, sky: [0xF3FAFF, 0xDDEFFC, 0xC6E2F6], accent: 0x1F6FB2, second: 0xA44E1C, systemAccent: 4, type: .rounded, card: .glass, weight: 0, backdrop: .glow, spot: .bottom),
+        Look("peach", "Peach", dark: false, sky: [0xFFF5EE, 0xFDE3D2, 0xF5CBB2], accent: 0xC2562F, second: 0x8E4A9E, systemAccent: 1, type: .rounded, card: .tinted, weight: 1, backdrop: .dunes, spot: .left),
+        Look("dune", "Dune", dark: false, sky: [0xF7EEE2, 0xEBDCC6, 0xDCC5A6], accent: 0x9A5F2B, second: 0x5E7045, systemAccent: 1, type: .serif, card: .tinted, weight: 1, backdrop: .waves),
+        Look("sakura", "Sakura", dark: false, sky: [0xFFF3F6, 0xF8E1E8, 0xF0D0DA], accent: 0xB8476E, second: 0x4F7A4A, systemAccent: 6, type: .rounded, card: .tinted, weight: 1, backdrop: .orbs, spot: .bottom),
+        Look("lavender", "Lavender", dark: false, sky: [0xF6F2FC, 0xE8E0F5, 0xD8CDEE], accent: 0x6A4BAE, second: 0xA04A78, systemAccent: 5, type: .rounded, card: .tinted, weight: 1, backdrop: .silk, spot: .bottom),
+        Look("matcha", "Matcha", dark: false, sky: [0xF2F6EA, 0xE3ECD6, 0xD1DFBF], accent: 0x4A7339, second: 0x8A5A2B, systemAccent: 3, type: .serif, card: .tinted, weight: 2, backdrop: .lines),
+        Look("sage", "Sage", dark: false, sky: [0xF4F6F0, 0xE4EADD, 0xCFD9C5], accent: 0x4E6B4A, second: 0x7A5A30, systemAccent: 3, type: .serif, card: .outline, weight: 1, backdrop: .dunes, spot: .centre),
+        Look("arctic", "Arctic", dark: false, sky: [0xF2F7FA, 0xE2ECF2, 0xD0DFE9], accent: 0x2F6BA8, second: 0x2F7F78, systemAccent: 4, type: .plain, card: .glass, weight: 0, backdrop: .waves, spot: .centre),
+        Look("ivory", "Ivory", dark: false, sky: [0xFCFAF4, 0xF3EDE1, 0xE7DECD], accent: 0x7A5C3E, systemAccent: 1, type: .serif, card: .outline, weight: 0, backdrop: .rings, spot: .centre),
+        Look("coral", "Coral", dark: false, sky: [0xFFF4EF, 0xFCE3DA, 0xF4CFC3], accent: 0xB4473A, second: 0x2F6F73, systemAccent: 0, type: .rounded, card: .tinted, weight: 1, backdrop: .mesh),
+        Look("mint", "Mint", dark: false, sky: [0xF1FAF6, 0xDFF2EA, 0xC9E6DA], accent: 0x1F7A5C, second: 0x3E5FA8, systemAccent: 3, type: .plain, card: .glass, weight: 0, backdrop: .mesh, spot: .bottom),
     ]
 
     public static func find(_ id: String) -> Look? { all.first { $0.id == id } }
@@ -281,8 +289,8 @@ public enum WidgetLayout {
 }
 
 public enum Backdrop: String, CaseIterable, Sendable {
-    case glow, waves, lines, orbs, mesh, rings, plain
-    public var title: String { ["glow": "Glow", "waves": "Waves", "lines": "Lines", "orbs": "Orbs", "mesh": "Mesh", "rings": "Rings", "plain": "Plain"][rawValue]! }
+    case glow, silk, dunes, waves, lines, orbs, mesh, rings, plain
+    public var title: String { ["glow": "Glow", "silk": "Silk", "dunes": "Dunes", "waves": "Waves", "lines": "Lines", "orbs": "Orbs", "mesh": "Mesh", "rings": "Rings", "plain": "Plain"][rawValue]! }
 }
 
 /// A small, repeatable random number generator, so that a wallpaper looks the same every time it is made.

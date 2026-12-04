@@ -13,21 +13,73 @@ enum Wallpaper {
         var rnd = Seeded(look.id + "-" + pattern.rawValue)
         func r(_ lo: CGFloat, _ hi: CGFloat) -> CGFloat { lo + (hi - lo) * CGFloat(Double(rnd.next() % 1_000_000) / 1_000_000) }
 
-        // the sky: top to bottom
+        // the sky: from the top left to the bottom right
         let sky = CGGradient(colorsSpace: space, colors: look.sky.map { cg($0) } as CFArray, locations: nil)!
-        c.drawLinearGradient(sky, start: CGPoint(x: 0, y: H), end: CGPoint(x: W * 0.15, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        c.drawLinearGradient(sky, start: CGPoint(x: 0, y: H), end: CGPoint(x: W * 0.35, y: 0), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
 
+        // light adds up on a dark sky; on a light one it stays a soft tint
+        c.setBlendMode(look.dark ? .screen : .normal)
         func glow(_ at: CGPoint, _ radius: CGFloat, _ colour: RGB, _ alpha: Double) {
-            let g = CGGradient(colorsSpace: space, colors: [cg(colour, alpha), cg(colour, alpha * 0.45), cg(colour, 0)] as CFArray, locations: [0, 0.45, 1])!
+            let colour = look.dark ? colour : colour.mix(.white, 0.25)
+            let fall: [Double] = [1, 0.78, 0.45, 0.18, 0.05, 0]       // close to a bell: no visible edge
+            let g = CGGradient(colorsSpace: space, colors: fall.map { cg(colour, alpha * $0) } as CFArray, locations: [0, 0.2, 0.42, 0.65, 0.85, 1])!
             c.drawRadialGradient(g, startCenter: at, startRadius: 0, endCenter: at, endRadius: radius, options: [])
         }
-        let soft = look.dark ? 1.0 : 0.6
+        let soft = look.dark ? 1.25 : 0.75
         switch pattern {
         case .plain:
             break
         case .glow:
             glow(CGPoint(x: W * r(0.62, 0.82), y: H * r(0.55, 0.75)), u * 0.9, look.accent, 0.22 * soft)
             glow(CGPoint(x: W * r(0.08, 0.3), y: H * r(0.1, 0.3)), u * 0.7, look.oneColour ? look.accent.mix(look.sky[0], 0.4) : look.accent2, (look.oneColour ? 0.12 : 0.16) * soft)
+        case .silk:
+            // a ribbon of many fine threads that turns once over the screen, from the first colour to the second
+            glow(CGPoint(x: W * r(0.62, 0.8), y: H * r(0.45, 0.65)), u * 0.95, look.accent, 0.16 * soft)
+            glow(CGPoint(x: W * r(0.15, 0.35), y: H * r(0.2, 0.4)), u * 0.7, look.oneColour ? look.accent : look.accent2, 0.12 * soft)
+            let a1 = r(0, .pi * 2), a2 = r(0, .pi * 2), threads = 110
+            c.setLineWidth(max(1, u / 650))
+            for i in 0..<threads {
+                let t = CGFloat(i) / CGFloat(threads - 1)
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: -W * 0.05, y: H * (0.12 + 0.26 * t + 0.04 * sin(a1 + t * 3))))
+                p.addCurve(to: CGPoint(x: W * 1.05, y: H * (0.50 + 0.30 * t + 0.05 * sin(a2 + t * 2.2))),
+                           control1: CGPoint(x: W * 0.36, y: H * (0.95 - 0.30 * t)),
+                           control2: CGPoint(x: W * 0.64, y: H * (0.05 + 0.40 * t)))
+                c.addPath(p)
+                let bell = Double(sin(.pi * t))
+                let colour = look.dark ? look.accent.mix(look.accent2, Double(t)) : look.accent.mix(look.accent2, Double(t)).mix(look.sky[0], 0.2)
+                c.setStrokeColor(cg(colour, (look.dark ? 0.13 : 0.10) * (0.25 + 0.75 * bell)))
+                c.strokePath()
+            }
+        case .dunes:
+            // a low sun behind hills, each hill nearer and deeper than the one behind it
+            let sun = CGPoint(x: W * r(0.58, 0.76), y: H * r(0.38, 0.46))
+            glow(sun, u * 0.85, look.accent, 0.30 * soft)
+            glow(sun, u * 0.16, look.accent.mix(.white, 0.45), 0.55 * soft)
+            c.setBlendMode(.normal)
+            let far = look.sky.last!
+            for i in 0..<4 {
+                let t = Double(i) / 3
+                let base = H * (0.40 - 0.10 * CGFloat(i)), amp = H * r(0.03, 0.06), k = r(0.8, 1.6), ph = r(0, .pi * 2)
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: 0, y: 0))
+                for s in 0...96 {
+                    let x = W * CGFloat(s) / 96
+                    p.addLine(to: CGPoint(x: x, y: base + amp * sin(ph + k * .pi * 2 * x / W) + amp * 0.5 * sin(ph * 2.1 + k * 2.7 * .pi * 2 * x / W)))
+                }
+                p.addLine(to: CGPoint(x: W, y: 0))
+                p.closeSubpath()
+                let hue = look.accent.mix(look.accent2, t)
+                let top = look.dark ? far.mix(hue, 0.30 - 0.18 * t).mix(.black, 0.10 + 0.25 * t)
+                                    : far.mix(hue, 0.16 + 0.10 * t).mix(.white, 0.25 - 0.2 * t)
+                let bottom = look.dark ? top.mix(.black, 0.45) : top.mix(hue, 0.12)
+                c.saveGState()
+                c.addPath(p)
+                c.clip()
+                let g = CGGradient(colorsSpace: space, colors: [cg(top), cg(bottom)] as CFArray, locations: nil)!
+                c.drawLinearGradient(g, start: CGPoint(x: 0, y: base + amp), end: CGPoint(x: 0, y: 0), options: [])
+                c.restoreGState()
+            }
         case .orbs:
             for i in 0..<6 {
                 // two colours take turns; one colour walks a little around its hue
@@ -40,6 +92,7 @@ enum Wallpaper {
         case .waves:
             glow(CGPoint(x: W * 0.75, y: H * 0.8), u * 0.8, look.accent, 0.10 * soft)
             if !look.oneColour { glow(CGPoint(x: W * 0.15, y: H * 0.35), u * 0.6, look.accent2, 0.08 * soft) }
+            c.setBlendMode(.normal)
             for i in 0..<5 {
                 let t = CGFloat(i) / 4
                 let base = H * (0.42 - 0.085 * t), amp = H * r(0.04, 0.08), phase = r(0, .pi * 2), k = r(1.2, 2.2)
@@ -101,6 +154,7 @@ enum Wallpaper {
                 c.strokePath()
             }
         }
+        c.setBlendMode(.normal)
         // darker edges, then a fine grain against the steps of a gradient
         let edge = CGGradient(colorsSpace: space, colors: [cg(.black, 0), cg(.black, look.dark ? 0.28 : 0.06)] as CFArray, locations: [0.55, 1])!
         c.drawRadialGradient(edge, startCenter: CGPoint(x: W / 2, y: H / 2), startRadius: 0, endCenter: CGPoint(x: W / 2, y: H / 2), endRadius: hypot(W, H) / 2, options: [])
